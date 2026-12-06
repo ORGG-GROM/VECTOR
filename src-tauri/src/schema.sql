@@ -1,0 +1,22 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS game_builds(id TEXT PRIMARY KEY,channel TEXT NOT NULL,game_version TEXT NOT NULL,game_build TEXT NOT NULL,source TEXT NOT NULL,last_updated TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS active_dataset(singleton INTEGER PRIMARY KEY CHECK(singleton=1),build TEXT REFERENCES game_builds(id),previous TEXT);
+CREATE TABLE IF NOT EXISTS staging_records(kind TEXT,id TEXT,build TEXT,json TEXT,PRIMARY KEY(kind,id,build));
+CREATE TABLE IF NOT EXISTS manufacturers(build TEXT,id TEXT,json TEXT,PRIMARY KEY(build,id),FOREIGN KEY(build) REFERENCES game_builds(id));
+CREATE TABLE IF NOT EXISTS items(build TEXT,id TEXT,class_name TEXT,name TEXT,json TEXT,PRIMARY KEY(build,id),FOREIGN KEY(build) REFERENCES game_builds(id));
+CREATE TABLE IF NOT EXISTS weapons(build TEXT,id TEXT,rpm REAL,alpha REAL,json TEXT,PRIMARY KEY(build,id),FOREIGN KEY(build,id) REFERENCES items(build,id));
+CREATE TABLE IF NOT EXISTS ammunition(build TEXT,id TEXT,base_distance REAL,near_radius REAL,far_radius REAL,json TEXT,PRIMARY KEY(build,id),FOREIGN KEY(build) REFERENCES game_builds(id));
+CREATE TABLE IF NOT EXISTS shields(build TEXT,id TEXT,max_health REAL,json TEXT,PRIMARY KEY(build,id),FOREIGN KEY(build) REFERENCES game_builds(id));
+CREATE TABLE IF NOT EXISTS armor(build TEXT,id TEXT,health REAL,json TEXT,PRIMARY KEY(build,id),FOREIGN KEY(build) REFERENCES game_builds(id));
+CREATE TABLE IF NOT EXISTS ships(build TEXT,id TEXT,class_name TEXT,name TEXT,json TEXT,PRIMARY KEY(build,id),FOREIGN KEY(build) REFERENCES game_builds(id));
+CREATE TABLE IF NOT EXISTS ship_loadouts(build TEXT,ship_id TEXT,port TEXT,item_id TEXT,PRIMARY KEY(build,ship_id,port),FOREIGN KEY(build,ship_id) REFERENCES ships(build,id));
+CREATE TABLE IF NOT EXISTS ship_components(build TEXT,ship_id TEXT,port TEXT,item_id TEXT,type TEXT,health REAL,json TEXT,PRIMARY KEY(build,ship_id,port),FOREIGN KEY(build,ship_id) REFERENCES ships(build,id));
+CREATE TABLE IF NOT EXISTS component_locations(build TEXT,ship_id TEXT,port TEXT,confidence TEXT,source TEXT,json TEXT,PRIMARY KEY(build,ship_id,port));
+CREATE TABLE IF NOT EXISTS ship_models(build TEXT,ship_id TEXT,path TEXT,confidence TEXT,PRIMARY KEY(build,ship_id));
+CREATE TABLE IF NOT EXISTS user_weapon_groups(id INTEGER PRIMARY KEY,json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ruleset_metadata(id TEXT PRIMARY KEY,status TEXT,evidence TEXT);
+CREATE TABLE IF NOT EXISTS raw_source_metadata(build TEXT,url TEXT,path TEXT,last_updated TEXT,PRIMARY KEY(build,url));
+PRAGMA user_version=1;
+
+CREATE TABLE IF NOT EXISTS structural_parts(build TEXT,ship_id TEXT,id TEXT,json TEXT,PRIMARY KEY(build,ship_id,id));
+CREATE TABLE IF NOT EXISTS stat_change_reports(id TEXT PRIMARY KEY,json TEXT NOT NULL);

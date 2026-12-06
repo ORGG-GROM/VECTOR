@@ -1,0 +1,17 @@
+[package]
+name = "vector-importer"
+version = "0.3.6"
+edition = "2024"
+[dependencies]
+starbreaker-3d = { path = "../vendor/starbreaker/crates/starbreaker-3d" }
+starbreaker-p4k = { path = "../vendor/starbreaker/crates/starbreaker-p4k" }
+starbreaker-datacore = { path = "../vendor/starbreaker/crates/starbreaker-datacore" }
+starbreaker-cryxml = { path = "../vendor/starbreaker/crates/starbreaker-cryxml" }
+serde_json = "1"
+gltf = { version = "1", default-features = false, features = ["utils", "names"] }
+glam = "0.29"
+meshopt = "0.6.2"
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

@@ -1,0 +1,3 @@
+https://github.com/diogotr7/StarBreaker
+Commit: 08302fbdd3a1cc704a0bc0977fb1841927a637bf
+Unmodified crate sources; reduced workspace manifest. Upstream LICENSE: MIT.

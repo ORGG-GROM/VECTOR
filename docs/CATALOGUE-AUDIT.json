@@ -1,0 +1,110 @@
+{
+  "weapons": {
+    "raw": 252,
+    "choices": 244,
+    "omitted": [
+      {
+        "name": "SF7B Gatling",
+        "class_name": "BEHR_BallisticGatling_S7_Collector",
+        "uuid": "0995529d-f2ce-4436-9807-1389fa429569",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "SF7E Cannon",
+        "class_name": "BEHR_LaserCannon_SF7E_S7_Collector",
+        "uuid": "96b0e0ca-afb7-4ae2-b5f5-164ebcb29406",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "YellowJacket GT-210 Gatling",
+        "class_name": "GATS_BallisticGatling_Mounted_S1",
+        "uuid": "55a38a5c-4b18-4905-81b4-698f4907122f",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "YellowJacket GT-210 Gatling",
+        "class_name": "GATS_BallisticGatling_Mounted_S1_DRAK_Cutlass_Steel",
+        "uuid": "b0d737a7-3cce-4507-92fd-42548260dc15",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "Argos IX Torpedo",
+        "class_name": "MISL_S10_Template",
+        "uuid": "916b2c5f-ed4a-4f17-b6d9-2a4d1aa59dea",
+        "reason": "Development record"
+      },
+      {
+        "name": "Argos IX Torpedo",
+        "class_name": "MISL_S12_Template",
+        "uuid": "7f806a9b-089f-4f9e-96c1-0e9e497eca8c",
+        "reason": "Development record"
+      },
+      {
+        "name": "MISL_S09_CS_TALN_Argos_2",
+        "class_name": "MISL_S09_CS_TALN_Argos_2",
+        "uuid": "5bdd509f-93eb-4638-83a9-dfcaae0c91ad",
+        "reason": "Development record"
+      },
+      {
+        "name": "Tempest II Missile",
+        "class_name": "MISL_S02_CS_FSKI_Tempest_CitCon",
+        "uuid": "a655616b-772f-4760-b6a1-404497eb10ec",
+        "reason": "Development record"
+      }
+    ]
+  },
+  "ships": {
+    "raw": 299,
+    "choices": 291,
+    "omitted": [
+      {
+        "name": "Eclipse",
+        "class_name": "AEGS_Eclipse_BIS2950",
+        "uuid": "57bd0ed2-4360-4205-b35e-a89db92fc491",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "Carrack",
+        "class_name": "ANVL_Carrack_BIS2950",
+        "uuid": "1c5ffd9c-92d5-4922-a0dd-826a2bcebf02",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "F8C Lightning",
+        "class_name": "ANVL_Lightning_F8C_Plat",
+        "uuid": "71ac02d7-7345-4409-9d60-25def73279be",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "Valkyrie",
+        "class_name": "ANVL_Valkyrie_BIS2950",
+        "uuid": "6f0e14a9-cb6c-4b71-ae92-376867bb1be8",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "Cutlass Black",
+        "class_name": "DRAK_Cutlass_Black_BIS2950",
+        "uuid": "c926495d-3775-4fbf-88cc-bd243431a82f",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "Cutlass Blue",
+        "class_name": "DRAK_Cutlass_Blue_BIS2950",
+        "uuid": "eefb1595-cb25-409e-997b-db328e28f1e5",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "Cutlass Red",
+        "class_name": "DRAK_Cutlass_Red_BIS2950",
+        "uuid": "9e381490-082c-4af1-a5b2-51453788e940",
+        "reason": "Identical selection model"
+      },
+      {
+        "name": "Polaris",
+        "class_name": "RSI_Polaris_Collector_Military",
+        "uuid": "bc4aa5c5-2e9b-40d6-aa95-0757a763efff",
+        "reason": "Identical selection model"
+      }
+    ]
+  }
+}

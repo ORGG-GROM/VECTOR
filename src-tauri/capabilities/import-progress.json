@@ -1,0 +1,11 @@
+{
+  "identifier": "import-progress",
+  "description": "The local main window can subscribe to and remove importer progress listeners.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

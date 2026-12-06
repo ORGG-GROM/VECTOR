@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+[workspace.package]
+version = "0.3.2"
+[workspace.dependencies]
+parking_lot = "0.12"
