@@ -11,7 +11,7 @@ export function createFlightOverlay(replay: ImpactRequest, radius: number, start
   const group = new T.Group();
   const positions = new Float32Array(6);
   const geometry = new T.BufferGeometry(); geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
-  const lineMaterial = new T.LineBasicMaterial({ color: 0xffc28a, depthTest: false, depthWrite: false });
+  const lineMaterial = new T.LineBasicMaterial({ color: 0xffc28a, transparent: true, depthTest: false, depthWrite: false });
   const line = new T.Line(geometry, lineMaterial); line.frustumCulled = false;
   const sphere = new T.SphereGeometry(Math.max(.015, radius * .0014), 12, 8);
   const pixels = new Uint8Array(32 * 32 * 4);
@@ -29,7 +29,7 @@ export function createFlightOverlay(replay: ImpactRequest, radius: number, start
   cone.frustumCulled = false;
   cone.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), inward);
   group.add(line, cone, halo, tip);
-  group.traverse(o => { o.layers.set(COSMETIC_LAYER); o.renderOrder = o === tip ? 10004 : 10003; });
+  group.traverse(o => { o.layers.set(COSMETIC_LAYER); o.renderOrder = o === tip ? 20002 : o === line ? 20001 : 20000; });
   const update = (depth: number, color: string) => {
     point(startDepth).toArray(positions, 0); point(depth).toArray(positions, 3); geometry.attributes.position.needsUpdate = true;
     tip.position.copy(point(depth)); halo.position.copy(tip.position);

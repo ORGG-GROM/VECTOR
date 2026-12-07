@@ -45,6 +45,7 @@ it("grows a cosmetic trajectory and cone to the actual tip and restores resource
   expect(overlay.point(1.25).toArray()).toEqual([0, 0, -1.25]);
   const [line, cone, halo, tip] = overlay.group.children as any[];
   expect(Array.from(line.geometry.attributes.position.array)).toEqual([0, 0, 10, 0, 0, -1.25]);
+  expect(line.material.transparent).toBe(true); expect(line.material.depthTest).toBe(false); expect(line.renderOrder).toBeGreaterThan(cone.renderOrder);
   expect(cone.scale.y).toBe(1.25); expect(cone.position.z).toBe(-.625);
   expect(tip.position.z).toBe(-1.25); expect(halo.position.equals(tip.position)).toBe(true);
   expect(overlay.group.children.every(o => o.layers.mask !== 1)).toBe(true);

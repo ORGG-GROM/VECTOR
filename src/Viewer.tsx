@@ -355,9 +355,14 @@ export const Viewer = forwardRef<
         const t = performance.now();
         s.lod?.update(camera);
         renderer.render(scene, camera);
+        const triangles = renderer.info.render.triangles;
+        if (s.flightScene) {
+          const autoClear = renderer.autoClear; renderer.autoClear = false;
+          renderer.clearDepth(); renderer.render(s.flightScene, camera); renderer.autoClear = autoClear;
+        }
         if (++draws % 10 === 0 || draws <= 10)
           setStats(
-            `LOD ${s.lod?.getCurrentLevel() ?? 0} · ${renderer.info.render.triangles.toLocaleString()} triangles · ${(performance.now() - t).toFixed(1)} ms CPU submit`,
+            `LOD ${s.lod?.getCurrentLevel() ?? 0} · ${triangles.toLocaleString()} triangles · ${(performance.now() - t).toFixed(1)} ms CPU submit`,
           );
       };
       state.current = s;
@@ -980,10 +985,10 @@ export const Viewer = forwardRef<
       s.overlay.visible = !replay;
       if (replay && active) {
         s.flight = createFlightOverlay(replay, s.radius, impactFlight(replay, s.radius).start);
-        if (s.flight) s.scene.add(s.flight.group);
+        if (s.flight) { s.flightScene = new T.Scene(); s.flightScene.add(s.flight.group); }
       }
       s.draw();
-      return () => { s.flight?.dispose(); s.flight = null; s.overlay.visible = true; s.draw(); };
+      return () => { s.flight?.dispose(); s.flight = null; s.flightScene = null; s.overlay.visible = true; s.draw(); };
     }, [replay, active]);
     const selected = geometry?.components.find((c) => c.id === component);
     const frame = () => {

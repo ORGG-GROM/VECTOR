@@ -1250,3 +1250,15 @@ summary::marker, summary::-webkit-details-marker { color: #ff8400; }
 .impact-values-window .impact-hit-number { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; margin-top: 6px; animation: none; opacity: 1; transform: none; }
 .impact-values-window .impact-hit-number span { font-size: 11px; color: #b7c4cc; }
 .impact-values-window .impact-hit-number strong { font-size: 13px; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.impact-values-window { pointer-events: auto; z-index: 2; }
+.impact-values-window.collapsed { width: min(230px, calc(100% - 24px)); }
+.impact-window-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: grab; touch-action: none; user-select: none; }
+.impact-window-title:active { cursor: grabbing; }
+.impact-window-title:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
+.impact-window-title b { font-size: 12px; letter-spacing: .08em; }
+.impact-window-title > div { display: flex; gap: 5px; }
+.impact-window-title button { padding: 1px 5px; min-width: 22px; color: inherit; border: 1px solid #53616b; background: #10191e; cursor: pointer; }
+.impact-values-window .impact-hit-values { margin-top: 9px; }
+.impact-replay-card { z-index: 2; }
+.impact-trajectory-front { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }

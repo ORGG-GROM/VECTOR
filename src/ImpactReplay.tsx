@@ -5,6 +5,11 @@ import { usePreference } from "./preferences";
 
 export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeToView, onClose }: { replay: ImpactRequest; radius: number; anchorFor: (depth: number) => [number, number]; drawFlight: (depth: number, color: string) => void; subscribeToView: (update: () => void) => () => void; onClose: () => void }) {
   const [scale, setScale] = usePreference("impactTimeScale", 0);
+  const [collapsed, setCollapsed] = usePreference("impactWindowCollapsed", false);
+  const [savedPosition, setSavedPosition] = usePreference("impactWindowPosition", { x: -1, y: -1 });
+  const manual = useRef(savedPosition.x >= 0 ? savedPosition : null);
+  const drag = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
+  const trail = useRef<SVGLineElement>(null), trailOutline = useRef<SVGLineElement>(null), projectile = useRef<SVGCircleElement>(null);
   const flight = useMemo(() => impactFlight(replay, radius, scale), [replay, radius, scale]);
   const [seconds, setSeconds] = useState(0), [paused, setPaused] = useState(false);
   const clock = useRef(0), floating = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), wake = useRef<HTMLDivElement>(null), leader = useRef<SVGLineElement>(null);
@@ -16,11 +21,16 @@ export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeT
     callbacks.current.drawFlight(frame.depth, stage?.color ?? "#ffc28a");
     const [x, y] = callbacks.current.anchorFor(frame.depth);
     const box = floating.current, container = root.current;
+    if (container) {
+      const [sx, sy] = callbacks.current.anchorFor(flight.start);
+      for (const line of [trail.current, trailOutline.current]) if (line) { line.setAttribute("x1", String(sx * container.clientWidth / 100)); line.setAttribute("y1", String(sy * container.clientHeight / 100)); line.setAttribute("x2", String(x * container.clientWidth / 100)); line.setAttribute("y2", String(y * container.clientHeight / 100)); }
+      if (projectile.current) { projectile.current.setAttribute("cx", String(x * container.clientWidth / 100)); projectile.current.setAttribute("cy", String(y * container.clientHeight / 100)); }
+    }
     if (wake.current) { wake.current.style.left = `${x}%`; wake.current.style.top = `${y}%`; }
     if (box && container) {
       const width = container.clientWidth, height = container.clientHeight;
       const px = x * width / 100, py = y * height / 100, bw = box.offsetWidth, bh = box.offsetHeight;
-      let left = px >= bw + 48 ? px - bw - 36 : px + 36;
+      let left = px >= bw + 36 ? px - bw - 120 : px + 120;
       left = Math.max(12, Math.min(width - bw - 12, left));
       let top = Math.max(12, Math.min(height - bh - 12, py - bh / 2));
       const controls = container.querySelector<HTMLElement>(".impact-replay-card");
@@ -31,6 +41,8 @@ export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeT
           else top = Math.max(12, cy - bh - 12);
         }
       }
+      if (manual.current) { left = manual.current.x * width; top = manual.current.y * height; }
+      left = Math.max(12, Math.min(width - bw - 12, left)); top = Math.max(12, Math.min(height - bh - 12, top));
       box.style.left = `${left}px`; box.style.top = `${top}px`;
       const endX = px < left ? left : left + bw, endY = Math.max(top + 10, Math.min(top + bh - 10, py));
       if (leader.current) { leader.current.setAttribute("x1", String(px)); leader.current.setAttribute("y1", String(py)); leader.current.setAttribute("x2", String(endX)); leader.current.setAttribute("y2", String(endY)); }
@@ -54,14 +66,43 @@ export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeT
     return () => cancelAnimationFrame(raf);
   }, [paused, finished, flight]);
   // A newly mounted number block needs its projected position after React commits it.
-  useEffect(() => paintRef.current(clock.current), [sample.index, sample.hit]);
+  useEffect(() => paintRef.current(clock.current), [sample.index, sample.hit, collapsed]);
   const seek = (index: number) => { const time = flight.stops[index].arrival; clock.current = time; setSeconds(time); setPaused(true); paintRef.current(time); };
+  const savePosition = () => {
+    if (floating.current && root.current) {
+      const next = { x: floating.current.offsetLeft / root.current.clientWidth, y: floating.current.offsetTop / root.current.clientHeight };
+      manual.current = next; setSavedPosition(next);
+    }
+  };
+  const moveWindow = (dx: number, dy: number) => {
+    const box = floating.current, container = root.current;
+    if (!box || !container) return;
+    manual.current = { x: (box.offsetLeft + dx) / container.clientWidth, y: (box.offsetTop + dy) / container.clientHeight };
+    paintRef.current(clock.current);
+  };
   return <div ref={root} className={`impact-replay${paused || finished ? " paused" : ""}`} aria-label={`Impact replay shot ${replay.shot.shot}`}>
+    <svg className="impact-trajectory-front" aria-hidden="true" style={{ color: current?.color ?? "#ffc28a" }}><line ref={trailOutline} stroke="#06080b" strokeWidth="4" /><line ref={trail} stroke="currentColor" strokeWidth="1.8" /><circle ref={projectile} r="3" fill="white" /></svg>
     {current && sample.hit && <>
       <svg className="impact-leader" aria-hidden="true" style={{ color: current.color }}><line ref={leader} stroke="currentColor" strokeWidth="1.25" /></svg>
       <div className="impact-point" ref={wake} style={{ color: current.color }}><div className="impact-wake" key={`wake-${sample.index}`} /></div>
-      <div className="impact-floating impact-values-window" ref={floating} style={{ color: current.color }} role="status" aria-label={`${current.label} impact values`}>
-        <div className="impact-hit-values" key={sample.index}><b>{current.label.toUpperCase()}</b>{current.values.map(field => <div key={field.label} className="impact-hit-number"><span>{field.label}</span><strong>{impactText(field.value)}{field.value != null && field.unit ? ` ${field.unit}` : ""}</strong></div>)}</div>
+      <div className={`impact-floating impact-values-window${collapsed ? " collapsed" : ""}`} ref={floating} style={{ color: current.color }} role="status" aria-label={`${current.label} impact values`}>
+        <div className="impact-window-title" tabIndex={0} title="Drag to move; arrow keys to nudge" onPointerDown={event => {
+          if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+          const box = floating.current; if (!box) return;
+          event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setPaused(true);
+          drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: box.offsetLeft, top: box.offsetTop };
+        }} onPointerMove={event => {
+          const start = drag.current, container = root.current;
+          if (!start || !container || start.id !== event.pointerId) return;
+          manual.current = { x: (start.left + event.clientX - start.x) / container.clientWidth, y: (start.top + event.clientY - start.y) / container.clientHeight };
+          paintRef.current(clock.current);
+        }} onPointerUp={event => { if (drag.current?.id === event.pointerId) { drag.current = null; savePosition(); } }} onPointerCancel={() => { drag.current = null; savePosition(); }} onKeyDown={event => {
+          if (event.target !== event.currentTarget) return;
+          const delta: Record<string, [number, number]> = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] };
+          if (delta[event.key]) { event.preventDefault(); setPaused(true); moveWindow(...delta[event.key]); savePosition(); }
+        }}><b>{current.label.toUpperCase()}</b><div><button aria-label="Reset impact window position" title="Reset position" onClick={() => { manual.current = null; setSavedPosition({ x: -1, y: -1 }); paintRef.current(clock.current); }}>↺</button><button aria-label={collapsed ? "Expand impact values" : "Collapse impact values"} aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? "+" : "−"}</button></div></div>
+        {!collapsed && <div className="impact-hit-values" key={sample.index}>{current.values.map(field => <div key={field.label} className="impact-hit-number"><span>{field.label}</span><strong>{impactText(field.value)}{field.value != null && field.unit ? ` ${field.unit}` : ""}</strong></div>)}</div>}
+
       </div>
     </>}
     <section className="impact-replay-card" aria-label="Recorded shot values">
