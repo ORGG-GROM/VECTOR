@@ -163,3 +163,10 @@ In 0.4.2, automatic angles are the default for each Calculate action. Picking a 
 
 ### 0.4.3 catalogue and cosmetic controls
 Weapon labels retain their localized source names, including named mass drivers. The nine-S3 Firestorm pod is localized as Yebira III in the pinned English game file. Ship Weapons exposes all available sourced sizes next to the source selector without changing existing fire groups when a filter changes. Calculation Sparks is an off-by-default, persisted cosmetics toggle. Its short screen-space particle bursts have gravity and swept collisions with visible controls. This effect has no effect on combat or viewer picking, consumes no pointer events and has no idle rendering loop.
+
+
+### Electrical replay and structural rendering
+
+Distortion replay grows its sourced inner/outer area at hull impact only after shields allow positive residual damage through. It does not animate a physical projectile into the component. EMP replay starts its growing pulse at impact + outward bearing × engagement distance (the attacker), with no projectile trail or hull-impact flight. The radius remains visible during the recorded electrical-load stage. Missing inner-radius data stays unknown. No simulator equations or recoverable distortion state are changed by these visuals.
+
+Structural damage overlays use a separate depth pass from the same tactical hull used to construct their region triangles. Overlay colors depth-test against that surface rather than an independently simplified visual LOD. Rear surfaces remain occluded, clipping applies to both passes, and component hitboxes render afterward. No targeting vertices, collision normals or world-space distances are offset to fix the appearance.

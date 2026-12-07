@@ -2,6 +2,7 @@
 mod inputs;
 mod catalogue;
 mod processing;
+mod workers;
 use serde_json::{Value, json};
 use starbreaker_3d::{ExportOptions, MaterialMode, assemble_glb_with_loadout};
 use starbreaker_datacore::{
@@ -24,6 +25,8 @@ fn main() {
     }
 }
 fn run() -> Result<(), Box<dyn std::error::Error>> {
+    rayon::ThreadPoolBuilder::new().num_threads(workers::count()).build_global()?;
+    eprintln!("Import worker budget: {}", workers::count());
     let a: Vec<String> = env::args().collect();
     if a.len()==4 && a[1]=="--catalogue" {
         return catalogue::extract(&inputs::archive_path(&a[2]),&PathBuf::from(&a[3]));
@@ -69,7 +72,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         include_lights: false,
         include_shields: true,
         apply_default_animation_pose: false,
-        threads: 4,
+        threads: workers::count(),
         ..Default::default()
     };
     let result = assemble_glb_with_loadout(&db, &p4k, record, &tree, &opts)?;

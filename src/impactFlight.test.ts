@@ -72,3 +72,25 @@ it("a shield-stopped warhead grows the blast at its shield impact instead of ent
   expect(flight.stops.at(-1)?.depth).toBe(-1);
   expect(impactFlight({ ...r, shot: { ...r.shot, in_range: false, impact_alpha: 0, shield_damage: 0 } }, 40).stops).toEqual([]);
 });
+it("distortion blooms at hull impact only after shields let damage through, and stops its projectile there", () => {
+  const r = request({ raw: 1000, impact_alpha: 1000, channels: [{ type: "distortion" }], shield_damage: 0, shield_after: 0, armor_input: 1000, distortion_damage: 500, distortion_charge: 500 });
+  r.area = { kind: "distortion", inner: 20, outer: 30, engagement: 100 };
+  const flight = impactFlight(r, 40);
+  expect(flight.stops.map(s => s.stage.kind)).toEqual(["electrical-area", "distortion"]);
+  expect(flight.stops.map(s => s.depth)).toEqual([0, 0]);
+  expect(flightSample(flight, flight.duration).areaProgress).toBe(1);
+  expect(flightSample(flight, flight.duration).anchorDepth).toBe(3);
+  const overlay = createFlightOverlay(r, 40, flight.start)!; overlay.update(0, "#3677dd", 1);
+  expect(overlay.group.getObjectByName("weapon-area-radius")?.position.toArray()).toEqual([0, 0, 0]); overlay.dispose();
+  r.shot.shield_after = 500; r.shot.shield_damage = 500; r.shot.armor_input = 0; r.shot.distortion_damage = 0;
+  expect(impactFlight(r, 40).stops.map(s => s.stage.kind)).toEqual(["shield"]);
+});
+it("EMP grows from the engagement-distance origin, with no travelling projectile or hull strike", () => {
+  const r = request({ raw: 3300, impact_alpha: 3300, channels: [{ type: "distortion" }], shield_damage: 0, distortion_damage: 1000, shield_after: 0 });
+  r.area = { kind: "emp", inner: 250, outer: 900, engagement: 300 }; r.pulse = true;
+  const flight = impactFlight(r, 40); expect(flight.start).toBe(-300); expect(flight.stops[0].arrival).toBe(0);
+  expect(flight.stops[0].stage.kind).toBe("electrical-area");
+  const overlay = createFlightOverlay(r, 40, flight.start)!; overlay.update(3, "#3677dd", .5);
+  expect(overlay.group.getObjectByName("weapon-area-radius")?.position.toArray()).toEqual([0, 0, 300]);
+  expect(overlay.group.children.slice(0, 4).every(o => !o.visible)).toBe(true); overlay.dispose();
+});

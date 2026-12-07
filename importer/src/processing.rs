@@ -1,4 +1,6 @@
-//! Hierarchy-preserving component extraction and bounded-error tactical mesh generation.
+use rayon::prelude::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
+// Hierarchy-preserving component extraction and bounded-error tactical mesh generation.
 use glam::{Mat4, Vec3};
 use serde_json::{Value, json};
 use std::{collections::HashMap, fs, path::Path};
@@ -286,6 +288,31 @@ fn simplify_region(
         achieved,
     ))
 }
+type Region = (Vec<String>, String, Vec<u32>);
+fn region_chunks(vertices: &[[f32; 3]], regions: &[Region], total_indices: usize, target: usize, error: f32, workers: usize) -> Result<(Vec<u32>, Vec<Value>, f32)> {
+    let workers = workers.clamp(1, 4);
+    let chunk_size = regions.len().div_ceil(workers * 4).clamp(1, 16);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(workers).build()?;
+    let completed = AtomicUsize::new(0);
+    eprintln!("Targeting hull: {} source regions in batches of {chunk_size}; {workers} workers", regions.len());
+    let batches: std::result::Result<Vec<_>, String> = pool.install(|| regions.par_chunks(chunk_size).map(|batch| {
+        let output = batch.iter().map(|(_, _, region)| {
+            let count = (target * 3 * region.len() / total_indices.max(1)).max(3).min(region.len());
+            simplify_region(vertices, region, count, error).map_err(|error| error.to_string())
+        }).collect::<std::result::Result<Vec<_>, String>>()?;
+        let done = completed.fetch_add(batch.len(), Ordering::Relaxed) + batch.len();
+        if done == regions.len() || (done - batch.len()) / 50 != done / 50 {eprintln!("Targeting hull chunks: {done}/{} regions", regions.len());}
+        Ok(output)
+    }).collect());
+    // Indexed collection preserves input ordering regardless of worker completion order.
+    let mut combined = Vec::new(); let mut mapping = Vec::new(); let mut achieved = 0_f32;
+    for ((path, mesh_id, _), (indices, error)) in regions.iter().zip(batches?.into_iter().flatten()) {
+        achieved = achieved.max(error);
+        mapping.push(json!({"start":combined.len()/3,"count":indices.len()/3,"node_path":path,"mesh_id":mesh_id}));
+        combined.extend(indices);
+    }
+    Ok((combined, mapping, achieved))
+}
 pub fn process(bytes: &[u8], loadout: &Value, out: &Path, build: &str) -> Result<Value> {
     let doc = gltf::Gltf::from_slice(bytes)?;
     let mut nodes = HashMap::new();
@@ -339,7 +366,7 @@ pub fn process(bytes: &[u8], loadout: &Value, out: &Path, build: &str) -> Result
     let mut vertices: Vec<[f32; 3]> = vec![];
     let mut indices = vec![];
     let mut collision_indices = vec![];
-    let mut regions: Vec<(Vec<String>, String, Vec<u32>)> = vec![];
+    let mut regions: Vec<Region> = vec![];
     let internal_classes: Vec<_> = result
         .iter()
         .filter(|c| {
@@ -460,20 +487,8 @@ pub fn process(bytes: &[u8], loadout: &Value, out: &Path, build: &str) -> Result
         eprintln!("Simplifying {file}: {} source triangles", indices.len() / 3);
         let mut achieved: f32 = 0.;
         let simplified = if file == "targeting_hull.glb" {
-            let mut combined = vec![];
-            for (number, (path, mesh_id, region)) in regions.iter().enumerate() {
-                let region_target = (target * 3 * region.len() / collision_indices.len().max(1))
-                    .max(3)
-                    .min(region.len());
-                let (simplified, region_error) =
-                    simplify_region(&vertices, region, region_target, error)?;
-                achieved = achieved.max(region_error);
-                if number % 50 == 0 || number + 1 == regions.len() {
-                    eprintln!("Targeting hull sections: {}/{}", number + 1, regions.len());
-                }
-                structural_regions.push(json!({"start":combined.len()/3,"count":simplified.len()/3,"node_path":path,"mesh_id":mesh_id}));
-                combined.extend(simplified);
-            }
+            let (combined, mapping, region_error) = region_chunks(&vertices, &regions, collision_indices.len(), target, error, crate::workers::count())?;
+            structural_regions = mapping; achieved = region_error;
             combined
         } else {
             meshopt::simplify(
@@ -495,7 +510,7 @@ pub fn process(bytes: &[u8], loadout: &Value, out: &Path, build: &str) -> Result
         stats.push(json!({"file":file,"triangles":i.len()/3,"vertices":v.len(),"target_triangles":target,"relative_error":achieved,"bytes":fs::metadata(out.join(file))?.len()}));
     }
     fs::copy(out.join("targeting_hull.glb"), out.join("collision.glb"))?;
-    let metadata = json!({"orientation":{"forward_axis":[0,0,-1],"up_axis":[0,1,0],"right_axis":[1,0,0]},"structural_regions":structural_regions,"schema":1,"ship_id":loadout["uuid"],"ship_class":loadout["class"],"game_version":build,"model":"visual_lod0.glb","lods":["visual_lod0.glb","visual_lod1.glb","visual_lod2.glb"],"collision":"targeting_hull.glb","targeting_hull":"targeting_hull.glb","confidence":"source_derived","source":"Local Data.p4k / pinned StarBreaker 08302fb","components":result,"bulkheads":[],"unresolved":unresolved,"bounds":{"min":vec(lo),"max":vec(hi)},"source_triangles":indices.len()/3,"removed_tiny_or_shield_primitives":skipped,"meshes":stats,"notes":["Source transforms preserved through assembled hierarchy. Rest pose, no runtime articulation.","Volumes are local mesh AABBs transformed to ship space, not verified damage volumes.","Meshoptimizer bounded-error simplification may exceed triangle targets to preserve borders.","The targeting hull preserves the simplified external silhouette and excludes internal equipment meshes; it is not the game's collision asset."]});
+    let metadata = json!({"orientation":{"forward_axis":[0,0,-1],"up_axis":[0,1,0],"right_axis":[1,0,0]},"processing_workers":crate::workers::count(),"processing_chunk_regions":regions.len().div_ceil(crate::workers::count()*4).clamp(1,16),"structural_regions":structural_regions,"schema":1,"ship_id":loadout["uuid"],"ship_class":loadout["class"],"game_version":build,"model":"visual_lod0.glb","lods":["visual_lod0.glb","visual_lod1.glb","visual_lod2.glb"],"collision":"targeting_hull.glb","targeting_hull":"targeting_hull.glb","confidence":"source_derived","source":"Local Data.p4k / pinned StarBreaker 08302fb","components":result,"bulkheads":[],"unresolved":unresolved,"bounds":{"min":vec(lo),"max":vec(hi)},"source_triangles":indices.len()/3,"removed_tiny_or_shield_primitives":skipped,"meshes":stats,"notes":["Source transforms preserved through assembled hierarchy. Rest pose, no runtime articulation.","Volumes are local mesh AABBs transformed to ship space, not verified damage volumes.","Meshoptimizer bounded-error simplification may exceed triangle targets to preserve borders.","The targeting hull preserves the simplified external silhouette and excludes internal equipment meshes; it is not the game's collision asset."]});
     fs::write(
         out.join("components.json"),
         serde_json::to_vec_pretty(&metadata["components"])?,
@@ -626,4 +641,16 @@ fn sparse_regions_preserve_global_indices_and_error() {
         .map(|i| local_vertices[*i as usize])
         .collect();
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn parallel_region_chunks_match_serial_geometry_and_source_identity() {
+    let vertices = vec![[0.,0.,0.],[2.,0.,0.],[2.,2.,0.],[0.,2.,0.],[1.,1.,0.]];
+    let regions: Vec<Region> = (0..41).map(|i|(vec![format!("Part{i}")],format!("mesh-{i}"),vec![0,1,4,1,2,4,2,3,4,3,0,4])).collect();
+    let sequential=region_chunks(&vertices,&regions,41*12,41*2,0.003,1).unwrap();
+    let parallel=region_chunks(&vertices,&regions,41*12,41*2,0.003,4).unwrap();
+    assert_eq!(sequential,parallel);
+    let mut offset=0;
+    for (i,region) in parallel.1.iter().enumerate(){assert_eq!(region["mesh_id"],format!("mesh-{i}"));assert_eq!(region["start"],offset);offset+=region["count"].as_u64().unwrap();}
+    assert_eq!(offset as usize*3,parallel.0.len());
 }

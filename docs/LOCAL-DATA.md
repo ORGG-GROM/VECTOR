@@ -15,3 +15,8 @@ Scattergun alpha and armor gates use one projectile. Pellet count is separate. T
 The current archive contains development variants as well as player equipment. Utility/dummy weapon records are kept for source identity but omitted from weapon choices. Unsupported fields are not filled with older online statistics. The viewer remains empty until geometry is imported.
 
 AI/NPC-only ship classes, explicitly labelled AI-only variants and unmanned/wreck/mission/test source variants are omitted from all ship selectors. Raw source records remain in the catalogue for reference integrity; player variants with different equipment remain available. This filtering also applies to previously cached catalogues.
+
+
+### Bounded geometry-import parallelism
+
+Importer 0.3.7 uses up to four workers (leaving one CPU available where possible). Tactical source regions are scheduled in small batches of at most 16. Workers borrow one source mesh, simplify each region with its existing locked-border error bound, and collect results in original region order before writing triangle-to-part mapping. A failed chunk rejects that pending import; the existing cache activation rules are unchanged. Visual LOD simplification remains whole-mesh and the multi-ship queue stays sequential. Source geometry assembly's worker count is bounded too. Import progress includes completed-region counts. Reprocessing an existing 890 Jump source fixture covered 10,168 regions; all three visual LODs and the targeting hull were byte-identical to prior outputs.

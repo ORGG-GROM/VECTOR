@@ -31,14 +31,17 @@ export function createFlightOverlay(replay: ImpactRequest, radius: number, start
   cone.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), inward);
   group.add(line, cone, halo, tip);
   group.traverse(o => { o.layers.set(COSMETIC_LAYER); o.renderOrder = o === tip ? 20002 : o === line ? 20001 : 20000; });
-  const blast = replay.shot.event_kind === "ORDNANCE" && replay.shot.explosion_outer_radius > 0 ? createAreaOverlay(entryPoint, Math.max(0, replay.shot.explosion_inner_radius ?? 0), replay.shot.explosion_outer_radius, { inner: 0xffa45f, outer: 0xffcc88 }) : null;
+  const electrical = replay.area;
+  const electricalOrigin = electrical?.kind === "emp" ? point(-electrical.engagement) : entryPoint.clone();
+  const blast = electrical ? createAreaOverlay(electricalOrigin, electrical.inner ?? 0, electrical.outer) : replay.shot.event_kind === "ORDNANCE" && replay.shot.explosion_outer_radius > 0 ? createAreaOverlay(entryPoint, Math.max(0, replay.shot.explosion_inner_radius ?? 0), replay.shot.explosion_outer_radius, { inner: 0xffa45f, outer: 0xffcc88 }) : null;
   if (blast) { blast.visible = false; group.add(blast); }
   const update = (depth: number, color: string, areaProgress = 0) => {
-    if (blast) { blast.visible = areaProgress > 0; blast.scale.setScalar(Math.max(.00001, areaProgress)); blast.position.copy(point(depth)); }
+    if (blast) { blast.visible = areaProgress > 0; blast.scale.setScalar(Math.max(.00001, areaProgress)); blast.position.copy(electrical ? electricalOrigin : point(depth)); }
+    line.visible = tip.visible = halo.visible = electrical?.kind !== "emp";
     point(startDepth).toArray(positions, 0); point(depth).toArray(positions, 3); geometry.attributes.position.needsUpdate = true;
     tip.position.copy(point(depth)); halo.position.copy(tip.position);
     lineMaterial.color.set(color); coneMaterial.color.set(color);
-    const physical = replay.shot.event_kind !== "ORDNANCE" && !replay.pulse && replay.shot.penetration > 0;
+    const physical = !electrical && replay.shot.event_kind !== "ORDNANCE" && !replay.pulse && replay.shot.penetration > 0;
     const length = Math.min(Math.max(0, depth), Math.max(0, replay.shot.penetration ?? 0));
     cone.visible = physical && length > .00001 && (near > 0 || far > 0);
     const vertices = cone.geometry.attributes.position;

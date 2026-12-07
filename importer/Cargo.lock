@@ -1432,11 +1432,12 @@ dependencies = [
 
 [[package]]
 name = "vector-importer"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "glam",
  "gltf",
  "meshopt",
+ "rayon",
  "serde_json",
  "starbreaker-3d",
  "starbreaker-cryxml",

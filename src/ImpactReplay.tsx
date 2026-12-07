@@ -19,12 +19,13 @@ export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeT
   const paint = (time: number) => {
     const frame = flightSample(flight, time), stage = flight.stops[frame.index]?.stage;
     callbacks.current.drawFlight(frame.depth, stage?.color ?? "#ffc28a", frame.areaProgress);
-    const [x, y] = callbacks.current.anchorFor(frame.depth);
+    const [tx, ty] = callbacks.current.anchorFor(frame.depth);
+    const [x, y] = callbacks.current.anchorFor(frame.anchorDepth ?? frame.depth);
     const box = floating.current, container = root.current;
     if (container) {
       const [sx, sy] = callbacks.current.anchorFor(flight.start);
-      for (const line of [trail.current, trailOutline.current]) if (line) { line.setAttribute("x1", String(sx * container.clientWidth / 100)); line.setAttribute("y1", String(sy * container.clientHeight / 100)); line.setAttribute("x2", String(x * container.clientWidth / 100)); line.setAttribute("y2", String(y * container.clientHeight / 100)); }
-      if (projectile.current) { projectile.current.setAttribute("cx", String(x * container.clientWidth / 100)); projectile.current.setAttribute("cy", String(y * container.clientHeight / 100)); }
+      for (const line of [trail.current, trailOutline.current]) if (line) { line.setAttribute("x1", String(sx * container.clientWidth / 100)); line.setAttribute("y1", String(sy * container.clientHeight / 100)); line.setAttribute("x2", String(tx * container.clientWidth / 100)); line.setAttribute("y2", String(ty * container.clientHeight / 100)); }
+      if (projectile.current) { projectile.current.setAttribute("cx", String(tx * container.clientWidth / 100)); projectile.current.setAttribute("cy", String(ty * container.clientHeight / 100)); }
     }
     if (wake.current) { wake.current.style.left = `${x}%`; wake.current.style.top = `${y}%`; }
     if (box && container) {
@@ -81,7 +82,7 @@ export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeT
     paintRef.current(clock.current);
   };
   return <div ref={root} className={`impact-replay${paused || finished ? " paused" : ""}`} aria-label={`Impact replay shot ${replay.shot.shot}`}>
-    <svg className="impact-trajectory-front" aria-hidden="true" style={{ color: current?.color ?? "#ffc28a" }}><line ref={trailOutline} stroke="#06080b" strokeWidth="4" /><line ref={trail} stroke="currentColor" strokeWidth="1.8" /><circle ref={projectile} r="3" fill="white" /></svg>
+    {replay.area?.kind !== "emp" && <svg className="impact-trajectory-front" aria-hidden="true" style={{ color: current?.color ?? "#ffc28a" }}><line ref={trailOutline} stroke="#06080b" strokeWidth="4" /><line ref={trail} stroke="currentColor" strokeWidth="1.8" /><circle ref={projectile} r="3" fill="white" /></svg>}
     {current && sample.hit && <>
       <svg className="impact-leader" aria-hidden="true" style={{ color: current.color }}><line ref={leader} stroke="currentColor" strokeWidth="1.25" /></svg>
       <div className="impact-point" ref={wake} style={{ color: current.color }}><div className="impact-wake" key={`wake-${sample.index}`} /></div>
@@ -109,7 +110,7 @@ export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeT
       <div className="impact-replay-title"><strong>SHOT {replay.shot.shot} · {impactText(replay.shot.time)} s</strong><button aria-label="Close impact replay" onClick={onClose}>×</button></div>
       <small>{replay.source}{!replay.solution ? " · Schematic; no measured shot path" : " · Measured hull/component path; illustrated shield offset"}</small>
       <label className="impact-speed">Playback speed <select aria-label="Impact playback speed" value={scale} onChange={e => setScale(Number(e.target.value))}><option value={0}>Auto slow motion</option>{[1, .1, .01, .001, .0001].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
-      <small>{flight.speed ? `${impactText(flight.speed)} m/s · ${scale === 0 ? "auto readable slow motion" : `${impactText(flight.scale)}× local flight`}` : "No projectile speed available · illustrative travel"} · damage pauses 1.6 s</small>
+      <small>{replay.area?.kind === "emp" ? `EMP pulse centered at ${impactText(replay.area.engagement)} m engagement distance` : flight.speed ? `${impactText(flight.speed)} m/s · ${scale === 0 ? "auto readable slow motion" : `${impactText(flight.scale)}× local flight`}` : "No projectile speed available · illustrative travel"} · damage pauses 1.6 s</small>
       <div className="impact-stage-tabs">{flight.stops.map((s, i) => <button key={s.stage.kind} aria-pressed={i === sample.index && sample.hit} style={{ color: s.stage.color, borderColor: i === sample.index && sample.hit ? s.stage.color : undefined }} onClick={() => seek(i)}>{i + 1}</button>)}</div>
       <h3 style={{ color: current?.color }}>{!current ? "No damage recorded" : !sample.hit ? `Travelling → ${current.label}` : current.label}</h3>
       {current && sample.hit && <dl>{current.values.map(field => <div key={field.label}><dt>{field.label}</dt><dd style={{ color: current.color }}>{impactText(field.value)}{field.value != null && field.unit ? ` ${field.unit}` : ""}</dd></div>)}</dl>}

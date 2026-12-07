@@ -1,3 +1,4 @@
+import { createStructureSurface, structureRegionMaterial } from "./structureOverlay";
 import { createFlightOverlay } from "./flightOverlay";
 import { impactFlight } from "./impactFlight";
 import { ImpactReplay } from "./ImpactReplay";
@@ -325,14 +326,15 @@ export const Viewer = forwardRef<
         axes = new T.Group(),
         shipRoot = new T.Group(),
         structure = new T.Group();
-      scene.add(shipRoot, components, overlay, axes);
+      scene.add(shipRoot, overlay, axes);
+      const componentScene = new T.Scene(); componentScene.add(components);
       const grid = new T.GridHelper(200, 40, gridColor, gridColor);
       grid.layers.set(COSMETIC_LAYER); grid.visible = showGrid;
       const gridMaterial = grid.material as T.LineBasicMaterial;
       gridMaterial.transparent = true; gridMaterial.opacity = 0.3; gridMaterial.depthWrite = false;
       scene.add(grid);
       shipRoot.name = "ShipRoot";
-      shipRoot.add(hull, structure);
+      shipRoot.add(hull);
       let draws = 0;
       const s: any = {
         scene,
@@ -344,6 +346,7 @@ export const Viewer = forwardRef<
         renderer,
         hull,
         components,
+        componentScene,
         overlay,
         axes,
         center: new T.Vector3(),
@@ -356,10 +359,14 @@ export const Viewer = forwardRef<
         s.lod?.update(camera);
         renderer.render(scene, camera);
         const triangles = renderer.info.render.triangles;
-        if (s.flightScene) {
-          const autoClear = renderer.autoClear; renderer.autoClear = false;
-          renderer.clearDepth(); renderer.render(s.flightScene, camera); renderer.autoClear = autoClear;
-        }
+        const autoClear = renderer.autoClear; renderer.autoClear = false;
+        try {
+          if (s.structureSurface && s.structure.visible && s.structure.children.some((mesh: T.Object3D) => mesh.visible)) {
+            renderer.clearDepth(); renderer.render(s.structureSurface.scene, camera);
+          }
+          renderer.render(s.componentScene, camera);
+          if (s.flightScene) { renderer.clearDepth(); renderer.render(s.flightScene, camera); }
+        } finally { renderer.autoClear = autoClear; }
         if (++draws % 10 === 0 || draws <= 10)
           setStats(
             `LOD ${s.lod?.getCurrentLevel() ?? 0} · ${triangles.toLocaleString()} triangles · ${(performance.now() - t).toFixed(1)} ms CPU submit`,
@@ -497,7 +504,8 @@ export const Viewer = forwardRef<
         controls.removeEventListener("change", savePose);
         grid.geometry.dispose(); (grid.material as T.Material).dispose();
         controls.dispose();
-        [shipRoot, components, overlay, axes].forEach(clear);
+        [shipRoot, structure, components, overlay, axes].forEach(clear);
+        s.structureSurface?.material.dispose();
         s.collisionMesh?.geometry.dispose();
         renderer.dispose();
         renderer.domElement.removeEventListener("pointerdown", pointerDown);
@@ -515,6 +523,7 @@ export const Viewer = forwardRef<
       setError("");
       clear(s.hull);
       clear(s.structure);
+      s.structureSurface?.material.dispose(); s.structureSurface = null;
       if (s.eyes) {
         clear(s.eyes);
         s.shipRoot.remove(s.eyes);
@@ -675,19 +684,12 @@ export const Viewer = forwardRef<
           region.setIndex(regionIndices.get(volume.id)!);
           const mesh = new T.Mesh(
             region,
-            new T.MeshStandardMaterial({
-              color: 0x262d30,
-              transparent: true,
-              opacity: 0.8,
-              side: T.DoubleSide,
-              depthWrite: false,
-              polygonOffset: true,
-              polygonOffsetFactor: -1,
-            }),
+            structureRegionMaterial(),
           );
-          mesh.name = volume.id;
+          mesh.name = volume.id; mesh.renderOrder = 1; mesh.layers.set(COSMETIC_LAYER); mesh.raycast = () => {};
           s.structure.add(mesh);
         }
+        s.structureSurface = createStructureSurface(collision, s.structure);
         s.eyes = createGooglyEyes(collisionBvh, geometry.orientation);
         s.eyes.visible = cosmetics.current;
         s.shipRoot.add(s.eyes);
@@ -768,6 +770,11 @@ export const Viewer = forwardRef<
         s.structure.visible = mode !== "Components";
         s.structure.children.forEach((o: any) => {
           const part = structuralState.find((p) => p.id === o.name);
+          o.visible = mode === "Structure" || o.name === component || o.name === hover?.id || !!part && part.current_hp < part.max_hp;
+          const clipping = s.lod?.children[0]?.material?.clippingPlanes ?? [];
+          o.material.clippingPlanes = clipping;
+          if (s.structureSurface) { s.structureSurface.material.clippingPlanes = clipping; s.structureSurface.material.needsUpdate = true; }
+          o.material.needsUpdate = true;
           o.material.color.setHex(
             part?.current_hp === 0
               ? 0xa93437
