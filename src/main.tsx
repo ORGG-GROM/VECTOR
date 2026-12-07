@@ -1,3 +1,4 @@
+import { SetupSteps } from "./SetupSteps";
 import { FirstRun } from "./FirstRun";
 import { PreferenceDetails } from "./PreferenceDetails";
 import { ArmorGate } from "./ArmorGate";
@@ -174,9 +175,11 @@ function App() {
     [notice, setNotice] = useState(""),
     [ready, setReady] = useState(false),
     [update, setUpdate] = useState<string | null>(null);
+  const [setupStage, setSetupStage] = usePreference("setupStage", 0);
   const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
   const queue = useImportQueue(data?.build, setImportStatus, g => {
     if (g.ship_id === scenario?.ship_id) setImportRevision(x => x + 1);
+    if (setupStage === 3) setSetupStage(4);
   });
   const catalogueImporting = importStatus?.state === "running" && importStatus.ship === "Local catalogue";
   const [geometryPending, setGeometryPending] = useState(false);
@@ -722,7 +725,7 @@ function App() {
       }
     }
   };
-  if (data && !scenario && (!data.weapons.length || !data.ships.length)) return <FirstRun onLoaded={initialize} progress={importStatus} />;
+  if (data && !scenario && (!data.weapons.length || !data.ships.length)) return <FirstRun onLoaded={d => { initialize(d); setSetupStage(3); setTab("DATA"); }} progress={importStatus} />;
   if (!data || !scenario)
     return (
       <div className="loading">
@@ -819,7 +822,7 @@ function App() {
         </nav>
         <div className="version">
           <i /> SC {data.build}
-          <small className="app-version">VECTOR 0.4.9</small>
+          <small className="app-version">VECTOR 0.4.10</small>
           <small>Data refreshed {data.refreshed.slice(0, 10)}</small>
         </div>
       </header>
@@ -835,25 +838,8 @@ function App() {
       <main className="data-page" hidden={tab !== "DATA"}>
         <div className="eyebrow">SOURCE CONTROL / LOCAL DATABASE</div>
         <h1>Know what you’re calculating.</h1>
-        <div className="data-jumps" role="navigation" aria-label="Data sections">
-          <button onClick={() => document.querySelector(".import-panel")?.scrollIntoView({ block: "start" })}>Import ships</button>
-          <button onClick={() => document.querySelector(".change-viewer")?.scrollIntoView({ block: "start" })}>Stat changes</button>
-          <button onClick={() => document.querySelector(".data-cards")?.scrollIntoView({ block: "start" })}>Data & cosmetics</button>
-        </div>
-        <ImportPanel
-          build={data.build}
-          ships={shipList}
-          queue={queue}
-          blocked={catalogueImporting}
-        />
-        <p>
-          {data.weapons[0]?.source_kind === "LOCAL_DATACORE"
-            ? "Build-isolated combat data from your selected Star Citizen installation."
-            : "Build-isolated records from Star Citizen Wiki. Select an installation to rebuild statistics from local files."} Missing fields remain unknown.
-        </p>
-        <ChangeViewer revision={`${data.build}:${data.refreshed}`} active={tab === "DATA"} />
-        <div className="data-cards">
-          <article>
+        <div className="data-cards dataset-first">
+          <article className="active-dataset" aria-label="Active dataset">
             <span>ACTIVE DATASET</span>
             <h2>{data.build}</h2>
             <p>
@@ -928,6 +914,34 @@ function App() {
               Restore previous snapshot
             </button>
           </article>
+        </div>
+        {setupStage >= 3 && <section className="setup-guide" aria-label="Continue first startup">
+          <h2>Finish your first setup</h2>
+          <SetupSteps current={setupStage} />
+          <div className="queue-controls">
+            {setupStage === 3 ? <button className="primary" onClick={() => document.querySelector(".import-panel")?.scrollIntoView({ block: "start" })}>Step 3 · Choose ships to import</button> : <button className="primary" onClick={() => { setTab("FIRE SOLUTION"); setSetupStage(0); }}>Step 4 · Open Fire Solution</button>}
+            <button onClick={() => setSetupStage(0)}>Dismiss guide</button>
+          </div>
+        </section>}
+        <div className="data-jumps" role="navigation" aria-label="Data sections">
+          <button onClick={() => document.querySelector(".import-panel")?.scrollIntoView({ block: "start" })}>Import ships</button>
+          <button onClick={() => document.querySelector(".change-viewer")?.scrollIntoView({ block: "start" })}>Stat changes</button>
+          <button onClick={() => document.querySelector(".data-cards:not(.dataset-first)")?.scrollIntoView({ block: "start" })}>Cosmetics & coverage</button>
+        </div>
+        <ImportPanel
+          build={data.build}
+          ships={shipList}
+          queue={queue}
+          blocked={catalogueImporting}
+        />
+        <p>
+          {data.weapons[0]?.source_kind === "LOCAL_DATACORE"
+            ? "Build-isolated combat data from your selected Star Citizen installation."
+            : "Build-isolated records from Star Citizen Wiki. Select an installation to rebuild statistics from local files."} Missing fields remain unknown.
+        </p>
+        <ChangeViewer revision={`${data.build}:${data.refreshed}`} active={tab === "DATA"} />
+        <div className="data-cards">
+
           <article>
             <span>COSMETICS</span>
             <p>Googly Eyes</p>

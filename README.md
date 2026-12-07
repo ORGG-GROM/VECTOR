@@ -1,6 +1,8 @@
-# VECTOR 0.4.9 — portable Star Citizen combat analysis
+# VECTOR 0.4.10 — portable Star Citizen combat analysis
 
-0.4.9 ships no static ship, weapon or component catalogue. A fresh install starts with **Read local data & start**; select your Data.p4k to extract the real installed build. Existing user caches stay available.
+0.4.10 places the active dataset controls at the top of DATA and numbers the first-startup steps: installation → statistics → ship models → calculation. After the first scan, DATA opens automatically with the next import step highlighted.
+
+VECTOR ships no static ship, weapon or component catalogue. A fresh install starts with **Read local data & start**; select your Data.p4k to extract the real installed build. Existing user caches stay available.
 
 VECTOR stores preferences, imported models, statistics and change history in **%LOCALAPPDATA%\VECTOR**, independently of the executable folder. Existing app-local `data` is migrated on the first launch when no external profile exists; the original folder is retained. For this first upgrade, close the previous app and replace both executables in the existing folder so its `data` folder can be migrated. Subsequent updates can live in a new folder. Keep both executables together.
 

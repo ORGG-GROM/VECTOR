@@ -1169,3 +1169,18 @@ footer.import-status {height:auto;min-height:52px;gap:16px;padding:9px 24px;font
 .first-run > label { display: flex; flex-direction: column; gap: 10px; margin: 26px 0; }
 .first-run input { width: 100%; }
 .first-run small { display: block; margin-top: 24px; color: #8e9ca4; }
+
+.dataset-first { grid-template-columns: minmax(0, 1fr); margin: 0 0 24px; }
+.setup-guide { padding: 22px; border: 1px solid #6c461e; margin-bottom: 24px; background: #191b1b; }
+.setup-guide h2 { margin-top: 0; }
+.setup-steps { list-style: none; padding: 0; margin: 24px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.setup-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid #343a3e; background: #111719; }
+.setup-number { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border: 1px solid #57636a; font-weight: 700; }
+.setup-steps strong { display: block; font-size: 13px; }
+.setup-steps small { display: block; font-size: 11px; line-height: 1.5; margin-top: 6px; color: #97a5ac; }
+.setup-steps .current { border-color: #ff8400; }
+.setup-steps .current .setup-number { background: #ff8400; border-color: #ff8400; color: #0e1214; }
+.setup-steps .complete .setup-number { border-color: #6dcc9b; color: #6dcc9b; }
+.setup-done { color: #6dcc9b; font-size: 11px; }
+.first-run .setup-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1250px) { .setup-guide .setup-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
