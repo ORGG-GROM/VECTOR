@@ -1,3 +1,5 @@
+import { createFlightOverlay } from "./flightOverlay";
+import { impactFlight } from "./impactFlight";
 import { ImpactReplay } from "./ImpactReplay";
 import type { ImpactRequest } from "./impactStages";
 import { usePreference } from "./preferences";
@@ -972,6 +974,17 @@ export const Viewer = forwardRef<
       engagementDistance,
       aimRay,
     ]);
+    useEffect(() => {
+      const s = state.current;
+      if (!s) return;
+      s.overlay.visible = !replay;
+      if (replay && active) {
+        s.flight = createFlightOverlay(replay, s.radius, impactFlight(replay, s.radius).start);
+        if (s.flight) s.scene.add(s.flight.group);
+      }
+      s.draw();
+      return () => { s.flight?.dispose(); s.flight = null; s.overlay.visible = true; s.draw(); };
+    }, [replay, active]);
     const selected = geometry?.components.find((c) => c.id === component);
     const frame = () => {
       if (selected)
@@ -1173,12 +1186,13 @@ export const Viewer = forwardRef<
             AREA RADIUS · {showArea ? "ON" : "OFF"}
           </button>
         </div>
-        {replay && active && <ImpactReplay key={replay.id} replay={replay} onClose={() => onCloseReplay?.()}
-          anchorFor={anchor => {
+        {replay && active && <ImpactReplay key={replay.id} replay={replay} radius={state.current?.radius ?? 40} onClose={() => onCloseReplay?.()}
+          drawFlight={(depth, color) => { const s = state.current; s?.flight?.update(depth, color); s?.draw(); }}
+          anchorFor={depth => {
             const s = state.current;
-            const world = replay.solution?.[anchor === "impact" ? "entry" : "end"];
+            const world = s?.flight?.point(depth);
             if (!s || !world) return [50, 42];
-            const projected = new T.Vector3(...world).project(s.camera);
+            const projected = world.project(s.camera);
             if (!Number.isFinite(projected.x) || projected.z > 1 || projected.z < -1) return [50, 42];
             return [Math.max(14, Math.min(78, (projected.x + 1) * 50)), Math.max(20, Math.min(72, (1 - projected.y) * 50))];
           }}

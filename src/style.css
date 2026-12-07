@@ -1236,3 +1236,8 @@ summary::marker, summary::-webkit-details-marker { color: #ff8400; }
 .gate-row summary { position: relative; padding-left: 29px; }
 .gate-row summary::before { content: "▸"; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #ff8400; }
 .gate-row[open] summary::before { content: "▾"; }
+
+.impact-speed { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
+.impact-speed select { width: auto; padding: 5px; font-size: 11px; }
+
+.impact-replay .impact-hit-number { animation-duration: 1.6s; }

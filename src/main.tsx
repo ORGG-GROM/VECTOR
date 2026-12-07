@@ -155,7 +155,7 @@ function App() {
   );
   const [attackerCollapsed, setAttackerCollapsed] = usePreference("attackerCollapsed", false);
   const [targetCollapsed, setTargetCollapsed] = usePreference("targetCollapsed", false);
-  const [impactEffects, setImpactEffects] = usePreference("impactEffects", false);
+  const [impactEffects, setImpactEffects] = usePreference("impactEffects", true);
   const [replay, setReplay] = useState<ImpactRequest | null>(null);
   const [aimPicking, setAimPicking] = useState(false);
   const [aimPending, setAimPending] = useState(false);
@@ -188,12 +188,16 @@ function App() {
   });
   useEffect(() => { if (!impactEffects || tab !== "FIRE SOLUTION") setReplay(null); }, [impactEffects, tab]);
   useEffect(() => { setReplay(null); }, [scenario?.ship_id, data?.build]);
-  const playShot = (shot: RecordData, source: string) => {
-    const path = source === "FIRE SOLUTION" ? fireView.solutions[fireView.selected] : null;
-    const recorded = source === "FIRE SOLUTION" ? fireView.result?.simulation : calculationViews["WEAPON LAB"]?.result?.simulation;
-    setReplay(previous => ({ id: (previous?.id ?? 0) + 1, shot: structuredClone(shot), source, componentMaxHp: recorded?.component_initial ?? null, structuralState: replayStructuralState(recorded?.structural_parts, recorded?.shots, shot.shot), path: path?.path ?? (source === "WEAPON LAB" ? scenario?.simulation?.lab_path ?? 0 : null), solution: path ? { entry: [...path.entry], end: [...path.end] } : null }));
+  const launchReplay = (shot: RecordData, source: string, path: Solution | null, recorded: RecordData | undefined | null) => {
+    const group = scenario?.groups[Math.max(0, Number(shot.group ?? 1) - 1)];
+    const weapon = data?.weapons.find(w => w.uuid === group?.weapon_id);
+    const ammo = weapon?.ammunition ?? weapon?.vehicle_weapon?.ammunition;
+    setReplay(previous => ({ id: (previous?.id ?? 0) + 1, shot: structuredClone(shot), source, speed: ammo?.speed ?? null, pulse: weapon?.type === "EMP" || shot.event_kind === "BEAM", componentMaxHp: recorded?.component_initial ?? null, structuralState: replayStructuralState(recorded?.structural_parts, recorded?.shots, shot.shot), path: path?.path ?? (source === "WEAPON LAB" ? scenario?.simulation?.lab_path ?? 0 : null), solution: path ? { entry: [...path.entry], end: [...path.end], direction: [...path.direction], near: path.near, far: path.far } : null }));
     setTab("FIRE SOLUTION");
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".viewport-wrap")?.scrollIntoView({ block: "start", behavior: "smooth" })));
+  };
+  const playShot = (shot: RecordData, source: string) => {
+    launchReplay(shot, source, source === "FIRE SOLUTION" ? fireView.solutions[fireView.selected] ?? null : null, source === "FIRE SOLUTION" ? fireView.result?.simulation : calculationViews["WEAPON LAB"]?.result?.simulation);
   };
   const catalogueImporting = importStatus?.state === "running" && importStatus.ship === "Local catalogue";
   const [geometryPending, setGeometryPending] = useState(false);
@@ -689,6 +693,7 @@ function App() {
       setSolutions(ss);
       setSelected(0);
       setResult(r);
+      if (impactEffects && r?.simulation?.shots?.length) launchReplay(r.simulation.shots[0], tab, ss[0] ?? null, r.simulation);
       if (!isTauri())
         setNotice(
           "Geometry solved. Launch VECTOR.exe for Rust combat calculations.",
@@ -978,7 +983,7 @@ function App() {
             </button>
             <p>Impact replay</p>
             <button aria-pressed={impactEffects} onClick={() => setImpactEffects(value => !value)}>IMPACT NUMBERS & WAKES · {impactEffects ? "ON" : "OFF"}</button>
-            <p className="muted">Play a selected timeline shot to inspect its recorded shield, armor, hull and component stages in the viewport.</p>
+            <p className="muted">Automatically animate the first shot after calculation, or play a selected timeline shot. Default slow motion separates each damaging stage.</p>
             <p>Calculation Sparks</p>
             <button
               aria-pressed={calculationSparks}

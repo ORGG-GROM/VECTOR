@@ -4,9 +4,9 @@ it("replays resolved shot values without comparing raw alpha to target HP", () =
   const shot = { raw: 24000, impact_alpha: 24000, shield_resisted: 6000, shield_damage: 6336, armor_input: 11664, armor_damage: 3300, hull_damage: 8748, structural_hp_before: 2350, structural_hp_after: 0, effective_target_damage: 0, selected_target_applied: 0, selected_target_overkill: 0, component_before: 180, component_damage: 0, component_after: 180, reach: false, vehicle_softkill_triggered: true, target_state: "ACTIVE", channels: [{ type: "physical" }] };
   const copy = structuredClone(shot), stages = impactStages(shot, 2.5);
   expect(stages.find(s => s.label.startsWith("Shield"))?.values.find(v => v.label === "Passed through")?.value).toBe(11664);
-  expect(stages.find(s => s.label === "Component / selected target")?.values.find(v => v.label === "Applied to selected target")?.value).toBe(0);
-  expect(stages.find(s => s.label === "Penetration")?.values.find(v => v.label === "Hull to component")?.value).toBe(2.5);
-  expect(stages.at(-1)?.color).toBe(IMPACT_COLORS.destroyed); expect(shot).toEqual(copy);
+  expect(stages.some(s => s.kind === "component")).toBe(false);
+  expect(stages.some(s => s.kind === "penetration")).toBe(false);
+  expect(stages.map(s => s.kind)).toEqual(["shield", "armor", "hull"]); expect(shot).toEqual(copy);
 });
 it("keeps missing data unknown and distortion separate from physical penetration", () => {
   const stages = impactStages({ channels: [{ type: "distortion" }], distortion_damage: 80, distortion_charge: 100, distortion_threshold: 100, distortion_shutdown: true }, null);
