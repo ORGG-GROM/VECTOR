@@ -1,4 +1,4 @@
-import { createStructureSurface, structureRegionMaterial } from "./structureOverlay";
+import { createStructureSurface, structureRegionMaterial, structureHealthColor } from "./structureOverlay";
 import { createFlightOverlay } from "./flightOverlay";
 import { impactFlight } from "./impactFlight";
 import { ImpactReplay } from "./ImpactReplay";
@@ -51,6 +51,7 @@ export interface ViewerHandle {
     far: number,
     area?: import("./geometry").AreaOptions,
     customRay?: CustomRay,
+    hullBlastRadius?: number,
   ) => Promise<Solution[]>;
   view: (name: string) => void;
   bearing: (s: Solution) => void;
@@ -254,7 +255,7 @@ export const Viewer = forwardRef<
     useImperativeHandle(
       ref,
       () => ({
-        async solve(id, depth, near, far, area, customRay) {
+        async solve(id, depth, near, far, area, customRay, hullBlastRadius) {
           const g = current.current.geometry,
             c =
               g?.components.find((c) => c.id === id) ??
@@ -271,6 +272,7 @@ export const Viewer = forwardRef<
             far,
             area,
             customRay,
+            hullBlastRadius,
           });
           setStats(
             (s) =>
@@ -776,15 +778,13 @@ export const Viewer = forwardRef<
           if (s.structureSurface) { s.structureSurface.material.clippingPlanes = clipping; s.structureSurface.material.needsUpdate = true; }
           o.material.needsUpdate = true;
           o.material.color.setHex(
-            part?.current_hp === 0
-              ? 0xa93437
-              : o.name === component
+            structureHealthColor(part ? {current_hp:part.current_hp,max_hp:part.max_hp} : undefined) ?? (o.name === component
                 ? 0xff6a2d
                 : o.name === hover?.id
                   ? 0xb5865b
                   : part && part.current_hp < part.max_hp
                     ? 0x9c8048
-                    : 0x262d30,
+                    : 0x262d30),
           );
         });
         if (s.eyes) s.eyes.visible = googlyEyes;

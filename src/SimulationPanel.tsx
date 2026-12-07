@@ -184,7 +184,7 @@ export function SimulationPanel({
       initial: s.hull_initial,
       color: "#ff82b2",
       className: "hull-text",
-      label: "Hull HP",
+      label: "Entry hull HP",
     },
   ];
   const xmax =
@@ -629,7 +629,7 @@ export function SimulationPanel({
               </span>{" "}
               →{" "}
               <span className="hull-text">
-                <b>hull damage</b> {f(point?.hull_damage)}
+                <b>{point?.event_kind === "ORDNANCE" ? "total hull damage" : "hull damage"}</b> {f(point?.total_hull_damage ?? point?.hull_damage)}{point?.hull_impacts?.length > 0 && <> · <b>hull HP lost</b> {f(point.total_hull_applied)}</>}
               </span>{" "}
               ·{" "}
               <span className="component-text">
@@ -647,7 +647,7 @@ export function SimulationPanel({
               </b>{" "}
               {f(
                 point?.event_kind === "ORDNANCE"
-                  ? (point?.distortion_area_factor ?? 0) * 100
+                  ? (point?.ordnance_area_factor ?? point?.distortion_area_factor ?? 0) * 100
                   : point?.penetration,
               )}{" "}
               <b>
@@ -683,6 +683,7 @@ export function SimulationPanel({
               </b>
             </p>
           )}
+          {point?.hull_impacts?.length > 0 && <details className="blast-hull-log"><summary>Blast hull impacts · {point.hull_impacts.length} parts</summary><table><thead><tr><th>Part</th><th>Distance</th><th>Damage factor</th><th>HP</th><th>Applied damage</th></tr></thead><tbody>{point.hull_impacts.map((part: any) => <tr key={part.id}><td>{part.name ?? part.id}</td><td>{f(part.distance)} m</td><td>{f(part.falloff * 100)}%</td><td>{f(part.hp_before)} → {f(part.hp_after)}</td><td>{f(part.applied)}</td></tr>)}</tbody></table></details>}
           <PreferenceDetails preference={"simulation.shotlog"}>
             <summary>
               {s.continuous_beam ? "Damage log" : "Shot log"} ·{" "}

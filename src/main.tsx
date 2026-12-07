@@ -605,6 +605,7 @@ function App() {
               requestScenario.simulation?.custom_aim
                 ? requestScenario.simulation?.custom_ray
                 : undefined,
+              Math.max(0, ...requestScenario.groups.map(group => data.weapons.find(weapon => weapon.uuid === group.weapon_id)?.ordnance?.explosion_radius?.max ?? 0)),
             )) ?? [])
           : [];
       if (primary?.ordnance) ss = ss.map(path => ({ ...path, depth: 0, reach: path.target_class === "EXTERIOR_COMPONENT" && path.geometric_result === "EXTERIOR_DIRECT" && !path.obstructions && path.distortion_reach === true }));
@@ -638,6 +639,7 @@ function App() {
                   ? requestScenario.distance +
                     (requestScenario.simulation?.lab_path ?? 0)
                   : null),
+              blast_hull_parts: ss[0]?.blast_hull_parts ?? null,
               impact_part:
                 tab === "WEAPON LAB" &&
                 requestScenario.component_id?.startsWith("structure:")
@@ -726,6 +728,7 @@ function App() {
               distortion_surface_distance:
                 solutions[i].distortion_surface_distance,
               emp_component_distance: solutions[i].emp_component_distance,
+              blast_hull_parts: solutions[i].blast_hull_parts ?? null,
               impact_part: solutions[i].structural_part_id ?? null,
               impact_geometry: solutions[i].structural_part_id
                 ? {

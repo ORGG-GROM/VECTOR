@@ -1,3 +1,4 @@
+import { blastSurfaces } from "./blastGeometry";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -54,6 +55,9 @@ self.onmessage = (event) => {
             256,
             event.data.area,
           );
+      if (event.data.hullBlastRadius > 0) for (const solution of solutions) {
+        solution.blast_hull_parts = blastSurfaces(bvh, new Vector3(...solution.entry), new Vector3(...solution.direction), event.data.hullBlastRadius, solution.structural_part_id ?? null);
+      }
       self.postMessage({
         id,
         solutions,

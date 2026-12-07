@@ -21,3 +21,9 @@ it("rewinds later structural damage without changing the saved result or assumin
   expect(replayStructuralState(parts, events, 1).map(p => p.current_hp)).toEqual([40, 35]);
   expect(parts[0].current_hp).toBe(0); expect(replayStructuralState(parts, events, 2)[0].current_hp).toBe(0);
 });
+it("rewinds every later blast-impacted hull part", () => {
+  const parts = [{id:"body",current_hp:50},{id:"wing",current_hp:20}];
+  const shots = [{shot:2,impact_part:"body",structural_hp_before:70,hull_impacts:[{id:"body",hp_before:70},{id:"wing",hp_before:40}]}];
+  expect(replayStructuralState(parts,shots,1).map(part=>part.current_hp)).toEqual([70,40]);
+  expect(parts.map(part=>part.current_hp)).toEqual([50,20]);
+});

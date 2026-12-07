@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![recursion_limit = "512"]
 mod armor_gate;
+mod blast;
 #[path = "../../importer/src/inputs.rs"]
 mod installation_inputs;
 mod combat;

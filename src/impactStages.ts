@@ -7,6 +7,7 @@ export function replayStructuralState(parts: Record<string, any>[] = [], shots: 
   const hp = new Map(parts.map(part => [part.id, part.current_hp]));
   for (let i = shots.length - 1; i >= 0; i--) {
     const shot = shots[i];
+    if (shot.shot > selectedShot) for (const impact of shot.hull_impacts ?? []) if (typeof impact.hp_before === "number") hp.set(impact.id, impact.hp_before);
     if (shot.shot > selectedShot && shot.impact_part && typeof shot.structural_hp_before === "number") hp.set(shot.impact_part, shot.structural_hp_before);
   }
   return parts.map(part => ({ ...part, current_hp: hp.get(part.id) }));
@@ -21,7 +22,8 @@ export function impactStages(shot: Record<string, any>, path: number | null, are
   if (shot.shield_damage > 0 || shot.shield_resisted > 0) stage("shield", `Shield ${shot.shield_face ?? ""}`.trim(), [v("HP before", shot.shield_before), v("Resisted", shot.shield_resisted), v("Absorbed", shot.shield_damage), v("Passed through", shot.armor_input), v("HP remaining", shot.shield_after)]);
   if (!pureDistortion) {
     if (shot.armor_damage > 0) stage("armor", "Armor", [v("Damage reaching armor", shot.armor_input), v("HP lost", shot.armor_damage), v("HP remaining", shot.armor_after)]);
-    if ((shot.structural_damage ?? shot.hull_damage) > 0) stage("hull", "Hull", [v("Structural part", shot.impact_part), v("Damage", shot.structural_damage ?? shot.hull_damage), v("HP remaining", shot.structural_hp_after ?? shot.hull_after)]);
+    if (shot.hull_impacts?.some((part: any) => part.applied > 0)) stage("hull", "Hull", [v("Hull parts damaged", shot.hull_impacts.filter((part: any) => part.applied > 0).length), ...shot.hull_impacts.filter((part: any) => part.applied > 0).map((part: any) => v(part.name ?? part.id, part.applied))]);
+    else if ((shot.structural_damage ?? shot.hull_damage) > 0) stage("hull", "Hull", [v("Structural part", shot.impact_part), v("Damage", shot.structural_damage ?? shot.hull_damage), v("HP remaining", shot.structural_hp_after ?? shot.hull_after)]);
     if (shot.event_kind !== "ORDNANCE" && shot.penetration > 0 && shot.armor_input > 0) stage("penetration", "Penetration", [v("Surviving depth", shot.penetration, "m"), v("Hull to component", path, "m"), v("Reaches component", shot.reach)]);
     if (shot.component_damage > 0) stage("component", "Component", [v("Effective selected-target damage", shot.effective_target_damage), v("Applied to selected target", shot.component_damage), v("Overkill", shot.selected_target_overkill ?? shot.overkill_damage), v("Component HP remaining", shot.component_after)], "component");
   }

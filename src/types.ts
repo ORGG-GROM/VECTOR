@@ -115,6 +115,7 @@ export interface Solution {
   distortion_surface_distance?: number;
   emp_component_distance?: number;
   distortion_reach?: boolean;
+  blast_hull_parts?: import("./blastGeometry").BlastSurface[];
   structural_part_id?: string | null;
   mesh_id?: string | null;
   triangle_id?: number | null;

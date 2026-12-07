@@ -1195,3 +1195,27 @@ fn ordnance_exterior_damage_still_requires_an_unobstructed_in_radius_path() {
     for key in ["path_obstructed","geometric_miss"] {s.simulation[key]=json!(true);let r=simulate(&d,&s);assert_eq!(shots(&r)[0]["component_damage"],0.);s.simulation[key]=json!(false);}
     s.simulation["distortion_surface_distance"]=json!(100.);assert_eq!(shots(&simulate(&d,&s))[0]["component_damage"],0.);
 }
+
+fn blast_fixture(critical:bool)->(Dataset,Scenario) {
+ let (mut d,mut s)=structural_fixture("STRUCTURE",10000.);
+ d.ships[0]["parts"][1]["damage_max"]=json!(1000.);
+ if critical {d.ships[0]["damage_limits"]["before_destruction"]=json!([{"Name":"RightWing","HP":1000.}]);}
+ let alpha=d.weapons[0]["vehicle_weapon"]["damage"]["alpha"].clone();
+ d.weapons[0]["ordnance"]=json!({"kind":"Missile","range":1000.,"capacity":1,"projectile_offsets":[0.],"damage":{"alpha":alpha,"alpha_total":4000.},"explosion_radius":{"min":0.,"max":10.}});
+ s.groups[0].quantity=2;s.groups[0].ammo_limit=Some(1);
+ s.simulation["blast_hull_parts"]=json!([{"id":"structure:LeftWing","distance":0.,"visible":true},{"id":"structure:RightWing","distance":5.,"visible":true}]);(d,s)
+}
+#[test]
+fn ordnance_records_all_hull_impacts_and_counts_the_selected_secondary_part_once() {
+ let (d,mut s)=blast_fixture(false);s.component_id=Some("structure:RightWing".into());s.simulation["target_classification"]=json!("STRUCTURAL_PART");
+ let r=simulate(&d,&s);let p=&shots(&r)[0];assert_eq!(p["hull_impacts"].as_array().unwrap().len(),2);
+ assert_eq!(r["structural_parts"][0]["current_hp"],6000.);assert_eq!(r["structural_parts"][1]["current_hp"],0.);
+ assert_eq!(r["shots_to_destroy_part"],1);assert_eq!(r["projectiles"],1);assert_eq!(r["target_state"],"DESTROYED");
+ assert_eq!(p["selected_target_applied"],1000.);assert_eq!(p["effective_target_damage"],2000.);assert_eq!(p["total_hull_damage"],6000.);assert_eq!(p["total_hull_applied"],5000.);
+}
+#[test]
+fn secondary_critical_hull_destruction_softkills_without_internal_component_damage() {
+ let (d,s)=blast_fixture(true);let r=simulate(&d,&s);assert_eq!(r["shots_to_structural_softkill"],1);assert_eq!(r["projectiles"],1);
+ assert_eq!(shots(&r)[0]["component_damage"],0.);assert_eq!(shots(&r)[0]["component_after"],100000.);
+ assert_eq!(shots(&r)[0]["critical_part_destroyed"],true);
+}

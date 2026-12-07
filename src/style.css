@@ -1262,3 +1262,7 @@ summary::marker, summary::-webkit-details-marker { color: #ff8400; }
 .impact-values-window .impact-hit-values { margin-top: 9px; }
 .impact-replay-card { z-index: 2; }
 .impact-trajectory-front { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+
+.impact-values-window { max-height: 55%; overflow: auto; }
+.blast-hull-log { overflow-x: auto; margin: 12px 0; }
+.blast-hull-log td, .blast-hull-log th { padding: 6px 12px; text-align: left; }
