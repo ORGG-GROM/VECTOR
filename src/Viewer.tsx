@@ -1194,7 +1194,7 @@ export const Viewer = forwardRef<
             if (!s || !world) return [50, 42];
             const projected = world.project(s.camera);
             if (!Number.isFinite(projected.x) || projected.z > 1 || projected.z < -1) return [50, 42];
-            return [Math.max(14, Math.min(78, (projected.x + 1) * 50)), Math.max(20, Math.min(72, (1 - projected.y) * 50))];
+            return [(projected.x + 1) * 50, (1 - projected.y) * 50];
           }}
           subscribeToView={update => {
             const s = state.current; s?.controls.addEventListener("change", update);

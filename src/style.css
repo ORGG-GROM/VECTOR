@@ -1241,3 +1241,12 @@ summary::marker, summary::-webkit-details-marker { color: #ff8400; }
 .impact-speed select { width: auto; padding: 5px; font-size: 11px; }
 
 .impact-replay .impact-hit-number { animation-duration: 1.6s; }
+
+/* Compact impact callout; the wake remains at the measured impact point. */
+.impact-leader { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; opacity: .8; }
+.impact-point { position: absolute; width: 0; height: 0; }
+.impact-values-window { transform: none; width: min(290px, calc(100% - 24px)); min-width: 0; text-align: left; padding: 11px 13px; background: #0a1018f5; border: 1px solid currentColor; box-shadow: 0 5px 20px #0009; text-shadow: none; }
+.impact-values-window .impact-hit-values > b { display: block; font-size: 12px; margin-bottom: 8px; }
+.impact-values-window .impact-hit-number { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; margin-top: 6px; animation: none; opacity: 1; transform: none; }
+.impact-values-window .impact-hit-number span { font-size: 11px; color: #b7c4cc; }
+.impact-values-window .impact-hit-number strong { font-size: 13px; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
