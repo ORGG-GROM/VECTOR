@@ -61,7 +61,7 @@ fn beam_destroy_time_is_not_a_one_shot_or_full_volley() {
 #[test]
 fn animus_resolves_three_individual_missiles_on_sourced_sequence() {
     let (mut d,mut s)=fixture();let w=crate::weapons::bundled_ordnance("4.10.1-LIVE.12660092").into_iter().find(|w|w["uuid"]==crate::weapons::ANIMUS).unwrap();
-    s.groups[0].weapon_id=crate::weapons::ANIMUS.into();s.groups[0].quantity=1;s.groups[0].ammo_limit=None;s.armor=0.;s.path=Some(1.);s.simulation=json!({"seconds":10.,"component_hp":10000.,"distortion_surface_distance":1.});d.weapons=vec![w];
+    s.groups[0].weapon_id=crate::weapons::ANIMUS.into();s.groups[0].quantity=1;s.groups[0].ammo_limit=None;s.armor=0.;s.path=Some(1.);s.simulation=json!({"seconds":10.,"component_hp":10000.,"target_classification":"EXTERIOR_COMPONENT","distortion_surface_distance":1.});d.weapons=vec![w];
     let r=simulate(&d,&s);assert_eq!(shots(&r).len(),3);assert_eq!(shots(&r).iter().map(|p|p["time"].as_f64().unwrap()).collect::<Vec<_>>(),vec![1.,1.2,1.4]);assert_eq!(shots(&r)[2]["component_after"],6700.);
     s.simulation["component_hp"]=json!(1000.);let r=simulate(&d,&s);assert_eq!(r["shots_required"],1);assert_eq!(r["one_shot_destruction"],true);
     s.simulation["component_hp"]=json!(10000.);s.simulation["distortion_surface_distance"]=json!(2.5);let r=simulate(&d,&s);assert_eq!(shots(&r)[2]["component_after"],8350.);
@@ -1129,7 +1129,7 @@ fn size_nine_torpedo_can_softkill_fully_armored_hull_on_first_hit() {
 #[test]
 fn boomtube_has_one_sourced_explosive_round_and_no_fabricated_reload() {
     let (mut d,mut s)=fixture();let w=crate::weapons::bundled_ordnance("4.10.1-LIVE.12660092").into_iter().find(|w|w["class_name"]=="none_special_ballistic_01").unwrap();
-    s.groups[0].weapon_id=w["uuid"].as_str().unwrap().into();s.groups[0].quantity=1;s.groups[0].ammo_limit=None;s.armor=0.;s.simulation=json!({"seconds":60.,"component_hp":10000.,"distortion_surface_distance":0.});d.weapons=vec![w];
+    s.groups[0].weapon_id=w["uuid"].as_str().unwrap().into();s.groups[0].quantity=1;s.groups[0].ammo_limit=None;s.armor=0.;s.simulation=json!({"seconds":60.,"component_hp":10000.,"target_classification":"EXTERIOR_COMPONENT","distortion_surface_distance":0.});d.weapons=vec![w];
     assert_eq!(d.weapons[0]["ordnance"]["explosion_radius"]["max"],1.5);assert_eq!(d.weapons[0]["ordnance"]["range"],2160.);
     let r=simulate(&d,&s);assert_eq!(shots(&r).len(),1);assert_eq!(shots(&r)[0]["raw"],41000.);assert_eq!(shots(&r)[0]["component_after"],0.);assert_eq!(r["shots_required"],1);
 }
@@ -1173,4 +1173,25 @@ fn gate_overview_keeps_sourced_quadrants_and_beams_distinct() {
     let result=crate::armor_gate::overview(&data,"s",0.5,1.,"AFT").unwrap();
     assert_eq!(result["shield_max"],2500.);assert_eq!(result["shield_hp"],1250.);assert_eq!(result["shield_face"],"AFT");assert_eq!(result["rows"][0]["status"],"CONTINUOUS");
     assert!(crate::armor_gate::overview(&data,"s",f64::NAN,1.,"AFT").is_err());
+}
+
+#[test]
+fn ordnance_radius_never_grants_internal_component_penetration() {
+    let (mut d,mut s)=structural_fixture("ORDINARY",100.);
+    let w=crate::weapons::bundled_ordnance("4.10.1-LIVE.12660092").into_iter().find(|w|w["class_name"]=="none_special_ballistic_01").unwrap();
+    s.groups[0].weapon_id=w["uuid"].as_str().unwrap().into(); s.groups[0].ammo_limit=None;
+    s.path=Some(0.1);s.armor=0.;s.shield=0.;s.simulation["distortion_surface_distance"]=json!(0.1);d.weapons=vec![w];
+    let r=simulate(&d,&s);let p=&shots(&r)[0];
+    assert_eq!(p["reach"],false);assert_eq!(p["penetration"],0.);assert_eq!(p["component_damage"],0.);assert_eq!(p["component_after"],100000.);
+    assert_eq!(p["structural_hp_after"],0.);assert!(p["structural_damage"].as_f64().unwrap()>0.);
+    assert_eq!(p["blast_blocked_by_hull"],true);assert!(r["first_reach_projectile"].is_null());assert!(r["shots_required"].is_null());
+}
+#[test]
+fn ordnance_exterior_damage_still_requires_an_unobstructed_in_radius_path() {
+    let (mut d,mut s)=fixture();let w=crate::weapons::bundled_ordnance("4.10.1-LIVE.12660092").into_iter().find(|w|w["uuid"]==crate::weapons::ANIMUS).unwrap();
+    s.groups[0].weapon_id=w["uuid"].as_str().unwrap().into();s.groups[0].quantity=1;s.groups[0].ammo_limit=Some(1);s.armor=0.;s.path=Some(0.);
+    s.simulation=json!({"seconds":10.,"component_hp":10000.,"target_classification":"EXTERIOR_COMPONENT","distortion_surface_distance":0.});d.weapons=vec![w];
+    let good=simulate(&d,&s);assert!(shots(&good)[0]["component_damage"].as_f64().unwrap()>0.);
+    for key in ["path_obstructed","geometric_miss"] {s.simulation[key]=json!(true);let r=simulate(&d,&s);assert_eq!(shots(&r)[0]["component_damage"],0.);s.simulation[key]=json!(false);}
+    s.simulation["distortion_surface_distance"]=json!(100.);assert_eq!(shots(&simulate(&d,&s))[0]["component_damage"],0.);
 }

@@ -1192,7 +1192,7 @@ export const Viewer = forwardRef<
           </button>
         </div>
         {replay && active && <ImpactReplay key={replay.id} replay={replay} radius={state.current?.radius ?? 40} onClose={() => onCloseReplay?.()}
-          drawFlight={(depth, color) => { const s = state.current; s?.flight?.update(depth, color); s?.draw(); }}
+          drawFlight={(depth, color, areaProgress) => { const s = state.current; s?.flight?.update(depth, color, areaProgress); s?.draw(); }}
           anchorFor={depth => {
             const s = state.current;
             const world = s?.flight?.point(depth);

@@ -19,6 +19,7 @@ export function createAreaOverlay(
   origin: T.Vector3,
   inner: number,
   outer: number,
+  colors = { inner: 0x548fff, outer: 0x99bce6 },
 ) {
   const group = new T.Group();
   group.name = "weapon-area-radius";
@@ -32,7 +33,7 @@ export function createAreaOverlay(
       return p;
     });
     const params = {
-      color: dashed ? 0x99bce6 : 0x548fff,
+      color: dashed ? colors.outer : colors.inner,
       transparent: true,
       opacity: dashed ? 0.35 : 0.8,
       depthTest: false,
@@ -57,7 +58,7 @@ export function createAreaOverlay(
     const sphere = new T.Mesh(
       new T.SphereGeometry(inner, 32, 16),
       new T.MeshBasicMaterial({
-        color: 0x548fff,
+        color: colors.inner,
         transparent: true,
         opacity: 0.035,
         depthTest: false,

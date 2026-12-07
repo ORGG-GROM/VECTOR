@@ -192,7 +192,7 @@ function App() {
     const group = scenario?.groups[Math.max(0, Number(shot.group ?? 1) - 1)];
     const weapon = data?.weapons.find(w => w.uuid === group?.weapon_id);
     const ammo = weapon?.ammunition ?? weapon?.vehicle_weapon?.ammunition;
-    setReplay(previous => ({ id: (previous?.id ?? 0) + 1, shot: structuredClone(shot), source, speed: ammo?.speed ?? null, pulse: weapon?.type === "EMP" || shot.event_kind === "BEAM", componentMaxHp: recorded?.component_initial ?? null, structuralState: replayStructuralState(recorded?.structural_parts, recorded?.shots, shot.shot), path: path?.path ?? (source === "WEAPON LAB" ? scenario?.simulation?.lab_path ?? 0 : null), solution: path ? { entry: [...path.entry], end: [...path.end], direction: [...path.direction], near: path.near, far: path.far } : null }));
+    setReplay(previous => ({ id: (previous?.id ?? 0) + 1, shot: { ...structuredClone(shot), explosion_inner_radius: shot.explosion_inner_radius ?? weapon?.ordnance?.explosion_radius?.min, explosion_outer_radius: shot.explosion_outer_radius ?? weapon?.ordnance?.explosion_radius?.max }, source, speed: ammo?.speed ?? null, pulse: weapon?.type === "EMP" || shot.event_kind === "BEAM", componentMaxHp: recorded?.component_initial ?? null, structuralState: replayStructuralState(recorded?.structural_parts, recorded?.shots, shot.shot), path: path?.path ?? (source === "WEAPON LAB" ? scenario?.simulation?.lab_path ?? 0 : null), solution: path ? { entry: [...path.entry], end: [...path.end], direction: [...path.direction], near: path.near, far: path.far } : null }));
     setTab("FIRE SOLUTION");
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".viewport-wrap")?.scrollIntoView({ block: "start", behavior: "smooth" })));
   };
@@ -594,7 +594,7 @@ function App() {
               engagement: requestScenario.distance,
             }
           : undefined;
-      const ss =
+      let ss =
         tab === "FIRE SOLUTION"
           ? ((await viewer.current?.solve(
               requestScenario.component_id ?? "",
@@ -607,6 +607,7 @@ function App() {
                 : undefined,
             )) ?? [])
           : [];
+      if (primary?.ordnance) ss = ss.map(path => ({ ...path, depth: 0, reach: path.target_class === "EXTERIOR_COMPONENT" && path.geometric_result === "EXTERIOR_DIRECT" && !path.obstructions && path.distortion_reach === true }));
       if (isTauri()) {
         r = await invoke("calculate", {
           scenario: {
@@ -1681,14 +1682,16 @@ function App() {
                   </dd>
                   <dt>Area reach</dt>
                   <dd>
-                    {solution.distortion_reach
+                    {weapon?.ordnance && solution.target_class !== "EXTERIOR_COMPONENT"
+                      ? "Hull blocks blast to internal components"
+                      : solution.distortion_reach
                       ? "Inside area · shields still apply"
                       : "Outside area"}
                   </dd>
                   <dt>Hull / armor</dt>
                   <dd>
                     {weapon?.ordnance
-                      ? "Shield and armor reduction apply before blast damage"
+                      ? "Blast does not penetrate hull; internal components protected"
                       : "Bypassed for electrical load; no durability damage"}
                   </dd>
                 </>

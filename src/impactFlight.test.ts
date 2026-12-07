@@ -51,3 +51,24 @@ it("grows a cosmetic trajectory and cone to the actual tip and restores resource
   expect(overlay.group.children.every(o => o.layers.mask !== 1)).toBe(true);
   overlay.dispose();
 });
+it("ordnance stops at the hull and grows its sourced blast radius only in the final stage", () => {
+  const r = request({ event_kind: "ORDNANCE", impact_alpha: 1000, in_range: true, explosion_inner_radius: 5, explosion_outer_radius: 12, component_damage: 0, penetration: 0, reach: false, blast_blocked_by_hull: true });
+  const flight = impactFlight(r, 40), last = flight.stops.at(-1)!;
+  expect(last.stage.kind).toBe("blast"); expect(last.depth).toBe(0);
+  expect(flight.stops.some(s => s.stage.kind === "penetration" || s.stage.kind === "component")).toBe(false);
+  expect(flightSample(flight, last.arrival).areaProgress).toBe(0);
+  expect(flightSample(flight, (last.arrival + last.departure) / 2).areaProgress).toBeCloseTo(.5);
+  expect(flightSample(flight, flight.duration).areaProgress).toBe(1);
+  const overlay = createFlightOverlay(r, 40, flight.start)!;
+  const blast = overlay.group.getObjectByName("weapon-area-radius")!;
+  overlay.update(0, "#ffa45f", .5); expect(blast.visible).toBe(true); expect(blast.scale.x).toBe(.5); expect(blast.position.toArray()).toEqual([0, 0, 0]);
+  expect((overlay.group.children[1] as any).visible).toBe(false);
+  overlay.dispose();
+});
+it("a shield-stopped warhead grows the blast at its shield impact instead of entering the hull", () => {
+  const r = request({ event_kind: "ORDNANCE", impact_alpha: 1000, explosion_inner_radius: 2, explosion_outer_radius: 4, armor_input: 0, armor_damage: 0, hull_damage: 0, component_damage: 0, reach: false, penetration: 0 });
+  const flight = impactFlight(r, 40);
+  expect(flight.stops.map(s => s.stage.kind)).toEqual(["shield", "blast"]);
+  expect(flight.stops.at(-1)?.depth).toBe(-1);
+  expect(impactFlight({ ...r, shot: { ...r.shot, in_range: false, impact_alpha: 0, shield_damage: 0 } }, 40).stops).toEqual([]);
+});

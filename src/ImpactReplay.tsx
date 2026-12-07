@@ -3,7 +3,7 @@ import { impactText, type ImpactRequest } from "./impactStages";
 import { impactFlight, flightSample } from "./impactFlight";
 import { usePreference } from "./preferences";
 
-export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeToView, onClose }: { replay: ImpactRequest; radius: number; anchorFor: (depth: number) => [number, number]; drawFlight: (depth: number, color: string) => void; subscribeToView: (update: () => void) => () => void; onClose: () => void }) {
+export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeToView, onClose }: { replay: ImpactRequest; radius: number; anchorFor: (depth: number) => [number, number]; drawFlight: (depth: number, color: string, areaProgress: number) => void; subscribeToView: (update: () => void) => () => void; onClose: () => void }) {
   const [scale, setScale] = usePreference("impactTimeScale", 0);
   const [collapsed, setCollapsed] = usePreference("impactWindowCollapsed", false);
   const [savedPosition, setSavedPosition] = usePreference("impactWindowPosition", { x: -1, y: -1 });
@@ -18,7 +18,7 @@ export function ImpactReplay({ replay, radius, anchorFor, drawFlight, subscribeT
   const finished = seconds >= flight.duration;
   const paint = (time: number) => {
     const frame = flightSample(flight, time), stage = flight.stops[frame.index]?.stage;
-    callbacks.current.drawFlight(frame.depth, stage?.color ?? "#ffc28a");
+    callbacks.current.drawFlight(frame.depth, stage?.color ?? "#ffc28a", frame.areaProgress);
     const [x, y] = callbacks.current.anchorFor(frame.depth);
     const box = floating.current, container = root.current;
     if (container) {

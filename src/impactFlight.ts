@@ -7,7 +7,7 @@ export type Flight = { start: number; stop: number; duration: number; scale: num
 export function impactFlight(replay: ImpactRequest, radius: number, requestedScale = 0): Flight {
   const shot = replay.shot, stages = impactStages(shot, replay.path);
   const start = -Math.max(3, radius * .25), shield = -Math.max(.3, radius * .025);
-  const penetration = Number.isFinite(shot.penetration) ? Math.max(0, shot.penetration) : 0;
+  const penetration = shot.event_kind === "ORDNANCE" ? 0 : Number.isFinite(shot.penetration) ? Math.max(0, shot.penetration) : 0;
   const reaches = shot.reach === true && replay.path != null;
   const stop = reaches ? Math.min(penetration, Math.max(0, replay.path!)) : penetration;
   const speed = !replay.pulse && replay.speed != null && Number.isFinite(replay.speed) && replay.speed > 0 ? replay.speed : null;
@@ -15,7 +15,7 @@ export function impactFlight(replay: ImpactRequest, radius: number, requestedSca
   const scale = requestedScale > 0 ? requestedScale : Math.min(1, Math.max(.000001, travel / 1.8));
   let time = 0, depth = start;
   const stops = stages.map(stage => {
-    const next = stage.kind === "shield" ? shield : stage.kind === "component" || stage.kind === "distortion" ? Math.max(0, replay.path ?? stop) : stage.kind === "penetration" ? stop : 0;
+    const next = stage.kind === "blast" ? (depth < 0 && stages.some(s => s.kind === "shield") ? depth : 0) : stage.kind === "shield" ? shield : stage.kind === "component" || stage.kind === "distortion" ? Math.max(0, replay.path ?? stop) : stage.kind === "penetration" ? stop : 0;
     // Distortion is an area effect, not physical penetration through armor.
     const target = Math.max(depth, next);
     const physicalTravel = (target - depth) / (speed ?? Math.max(1, stop - start)) / scale;
@@ -33,9 +33,9 @@ export function flightSample(flight: Flight, seconds: number) {
     const stop = flight.stops[index];
     if (seconds < stop.departure) {
       const progress = stop.arrival > previousTime ? Math.max(0, Math.min(1, (seconds - previousTime) / (stop.arrival - previousTime))) : 1;
-      return { index, hit: seconds >= stop.arrival, depth: previousDepth + (stop.depth - previousDepth) * progress };
+      return { index, areaProgress: stop.stage.kind === "blast" ? Math.max(0, Math.min(1, (seconds - stop.arrival) / (stop.departure - stop.arrival))) : 0, hit: seconds >= stop.arrival, depth: previousDepth + (stop.depth - previousDepth) * progress };
     }
     previousDepth = stop.depth; previousTime = stop.departure;
   }
-  return { index: Math.max(0, flight.stops.length - 1), hit: true, depth: flight.stops.length ? flight.stop : flight.start * (1 - Math.min(1, seconds / flight.duration)) };
+  return { index: Math.max(0, flight.stops.length - 1), areaProgress: flight.stops.at(-1)?.stage.kind === "blast" ? 1 : 0, hit: true, depth: flight.stops.length ? flight.stop : flight.start * (1 - Math.min(1, seconds / flight.duration)) };
 }

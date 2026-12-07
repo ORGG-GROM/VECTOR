@@ -292,6 +292,8 @@ impl CombatRuleset for Ruleset410 {
                 group.deflection="CONTINUOUS (estimated)".into();
                 group.dps.note="Sourced channel DPS × quantity; no invented rate of fire".into();
             } else if source["ordnance"].is_object() {
+                group.penetration=Metric::new(Some(0.),"DERIVED","Ordnance does not penetrate hull; blast radius is not penetration depth");
+                if s.simulation["target_classification"] != "EXTERIOR_COMPONENT" {group.component_hit=Metric::new(Some(0.),"DERIVED","Hull blocks ordnance blast from internal components");}
                 group.dps=Metric::new(None,"UNKNOWN","Finite payload sequence; launcher repetition/reload is not modeled");
                 group.shield_dps=group.dps.clone();group.leakage=group.dps.clone();group.armor_dps=group.dps.clone();group.component_dps=group.dps.clone();
             }
