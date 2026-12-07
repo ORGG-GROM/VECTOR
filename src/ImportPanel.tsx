@@ -22,6 +22,9 @@ export function ImportPanel({
   const [path, setPath] = useState(() => localStorage.getItem("vector.installationPath") ?? ""),
     [message, setMessage] = useState("");
   const [selected, setSelected] = usePreference<string[]>("importSelection", []);
+  const [search, setSearch] = usePreference("importSearch", "");
+  const query = search.trim().toLocaleLowerCase();
+  const filteredShips = ships.filter(s => `${s.name} ${s.selection_name ?? ""} ${s.class_name ?? ""} ${s.manufacturer?.name ?? ""}`.toLocaleLowerCase().includes(query));
   const busy = queue.running;
   useEffect(() => {
     setSelected(ids => {
@@ -55,7 +58,7 @@ export function ImportPanel({
       <p>
         Generate local tactical meshes and component volumes from your installed
         game. Once imported, VECTOR works offline without the installation. Game
-        assets stay in this portable app’s data folder and are excluded from
+        assets stay in the persistent VECTOR cache and are excluded from
         distribution archives.
       </p>
       <label>
@@ -90,6 +93,8 @@ export function ImportPanel({
       >
         Detect installation
       </button>
+      <label>Search ships<input type="search" aria-label="Search ship imports" value={search} onChange={e => setSearch(e.target.value)} placeholder="Ship name, manufacturer or class" /></label>
+      <p className="muted">Showing {filteredShips.length} of {ships.length} ships · {selected.length} selected</p>
       <label>
         Ships · Ctrl/Shift to select several
         <select
@@ -97,9 +102,13 @@ export function ImportPanel({
           multiple
           size={8}
           value={selected}
-          onChange={(e) => setSelected([...e.target.selectedOptions].map(o => o.value))}
+          onChange={(e) => {
+            const visible = new Set(filteredShips.map(s => s.uuid));
+            const picked = [...e.target.selectedOptions].map(o => o.value);
+            setSelected(ids => [...ids.filter(id => !visible.has(id)), ...picked]);
+          }}
         >
-          {ships.map((s) => (
+          {filteredShips.map((s) => (
             <option key={s.uuid} value={s.uuid}>
               {s.selection_name??s.name}
             </option>
@@ -111,6 +120,7 @@ export function ImportPanel({
         Queue {selected.length || "selected"} ship{selected.length === 1 ? "" : "s"}
       </button>
       <div className="queue-controls">
+        <button disabled={busy || !selected.length} onClick={() => setSelected([])}>Clear selection</button>
         <button disabled={!queue.jobs.some(j => j.state === "pending") || blocked} onClick={queue.active ? queue.pause : queue.resume}>{queue.active ? "Pause after current ship" : "Resume queue"}</button>
         <button onClick={queue.clearFinished}>Clear finished</button>
       </div>

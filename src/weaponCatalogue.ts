@@ -129,11 +129,11 @@ export function shipOptions(ships: RecordData[]): RecordData[] {
   }));
 }
 
-export function shipWeaponSizes(weapons: RecordData[]): number[] {
+export function shipWeaponSizes(weapons: RecordData[], category = "Ship Weapons"): number[] {
   return [
     ...new Set(
       weapons
-        .filter((w) => weaponCategory(w) === "Ship Weapons")
+        .filter((w) => weaponCategory(w) === category)
         .map((w) => w.size)
         .filter(
           (n): n is number =>

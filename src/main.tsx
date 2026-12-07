@@ -1,3 +1,4 @@
+import { replayStructuralState, type ImpactRequest } from "./impactStages";
 import { SetupSteps } from "./SetupSteps";
 import { FirstRun } from "./FirstRun";
 import { PreferenceDetails } from "./PreferenceDetails";
@@ -152,6 +153,10 @@ function App() {
   const [viewerExpanded, setViewerExpanded] = useState(
     () => localStorage.getItem("vector.viewerExpanded") === "true",
   );
+  const [attackerCollapsed, setAttackerCollapsed] = usePreference("attackerCollapsed", false);
+  const [targetCollapsed, setTargetCollapsed] = usePreference("targetCollapsed", false);
+  const [impactEffects, setImpactEffects] = usePreference("impactEffects", false);
+  const [replay, setReplay] = useState<ImpactRequest | null>(null);
   const [aimPicking, setAimPicking] = useState(false);
   const [aimPending, setAimPending] = useState(false);
   useEffect(() => {
@@ -181,6 +186,15 @@ function App() {
     if (g.ship_id === scenario?.ship_id) setImportRevision(x => x + 1);
     if (setupStage === 3) setSetupStage(4);
   });
+  useEffect(() => { if (!impactEffects || tab !== "FIRE SOLUTION") setReplay(null); }, [impactEffects, tab]);
+  useEffect(() => { setReplay(null); }, [scenario?.ship_id, data?.build]);
+  const playShot = (shot: RecordData, source: string) => {
+    const path = source === "FIRE SOLUTION" ? fireView.solutions[fireView.selected] : null;
+    const recorded = source === "FIRE SOLUTION" ? fireView.result?.simulation : calculationViews["WEAPON LAB"]?.result?.simulation;
+    setReplay(previous => ({ id: (previous?.id ?? 0) + 1, shot: structuredClone(shot), source, componentMaxHp: recorded?.component_initial ?? null, structuralState: replayStructuralState(recorded?.structural_parts, recorded?.shots, shot.shot), path: path?.path ?? (source === "WEAPON LAB" ? scenario?.simulation?.lab_path ?? 0 : null), solution: path ? { entry: [...path.entry], end: [...path.end] } : null }));
+    setTab("FIRE SOLUTION");
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".viewport-wrap")?.scrollIntoView({ block: "start", behavior: "smooth" })));
+  };
   const catalogueImporting = importStatus?.state === "running" && importStatus.ship === "Local catalogue";
   const [geometryPending, setGeometryPending] = useState(false);
   useEffect(() => {
@@ -246,13 +260,14 @@ function App() {
     if (!calculationSparks) sparkEmitter.current?.dispose();
     return () => sparkEmitter.current?.dispose();
   }, [calculationSparks]);
+  const [ordnanceSize, setOrdnanceSize] = usePreference("ordnanceSize", "All sizes");
   const [weaponSize, setWeaponSize] = usePreference("weaponSize", "All sizes");
   const [mappedStructures, setMappedStructures] = useState<string[]>([]);
   const [weaponCategory, setWeaponCategory] = usePreference("weaponCategory", "All weapons");
   const weaponList = useMemo(() => weaponOptions(data?.weapons ?? []), [data]);
   const availableWeaponSizes = useMemo(
-    () => shipWeaponSizes(weaponList),
-    [weaponList],
+    () => shipWeaponSizes(weaponList, weaponCategory),
+    [weaponList, weaponCategory],
   );
   const shipList = useMemo(() => shipOptions(data?.ships ?? []), [data]);
   const [items, setItems] = useState<RecordData[]>([]);
@@ -476,6 +491,7 @@ function App() {
     };
   }, [ship?.uuid, data?.build, importRevision]);
   const change = (patch: Partial<Scenario>) => {
+    setReplay(null);
     generation.current++;
     setInspectedDistortion(null);
     setScenario((s) =>
@@ -512,6 +528,7 @@ function App() {
       },
     });
   const calculate = async () => {
+    setReplay(null);
     if (!data || !scenario) return;
     if (tab === "FIRE SOLUTION" && geometry && !ready) {
       setNotice("Preparing updated component geometry…");
@@ -725,7 +742,7 @@ function App() {
       }
     }
   };
-  if (data && !scenario && (!data.weapons.length || !data.ships.length)) return <FirstRun onLoaded={d => { initialize(d); setSetupStage(3); setTab("DATA"); }} progress={importStatus} />;
+  if (data && !scenario && (!data.weapons.length || !data.ships.length)) return <FirstRun onLoaded={d => { initialize(d); setSetupStage(3); setTab("IMPORT"); }} progress={importStatus} />;
   if (!data || !scenario)
     return (
       <div className="loading">
@@ -807,7 +824,7 @@ function App() {
           <span>COMBAT ANALYSIS</span>
         </div>
         <nav aria-label="Main navigation">
-          {["FIRE SOLUTION", "WEAPON LAB", "ARMOR GATE", "DATA"].map((t) => (
+          {["FIRE SOLUTION", "WEAPON LAB", "ARMOR GATE", "IMPORT", "DATA"].map((t) => (
             <button
               key={t}
               className={tab === t ? "active" : ""}
@@ -822,7 +839,7 @@ function App() {
         </nav>
         <div className="version">
           <i /> SC {data.build}
-          <small className="app-version">VECTOR 0.4.10</small>
+          <small className="app-version">VECTOR 5.0</small>
           <small>Data refreshed {data.refreshed.slice(0, 10)}</small>
         </div>
       </header>
@@ -835,9 +852,9 @@ function App() {
         </div>
       )}
       <ArmorGate data={data} active={tab === "ARMOR GATE"} />
-      <main className="data-page" hidden={tab !== "DATA"}>
-        <div className="eyebrow">SOURCE CONTROL / LOCAL DATABASE</div>
-        <h1>Know what you’re calculating.</h1>
+      <main className="data-page import-page" hidden={tab !== "IMPORT"}>
+        <div className="eyebrow">LOCAL INSTALLATION / MODELS</div>
+        <h1>Import your game data.</h1>
         <div className="data-cards dataset-first">
           <article className="active-dataset" aria-label="Active dataset">
             <span>ACTIVE DATASET</span>
@@ -925,8 +942,7 @@ function App() {
         </section>}
         <div className="data-jumps" role="navigation" aria-label="Data sections">
           <button onClick={() => document.querySelector(".import-panel")?.scrollIntoView({ block: "start" })}>Import ships</button>
-          <button onClick={() => document.querySelector(".change-viewer")?.scrollIntoView({ block: "start" })}>Stat changes</button>
-          <button onClick={() => document.querySelector(".data-cards:not(.dataset-first)")?.scrollIntoView({ block: "start" })}>Cosmetics & coverage</button>
+          <button onClick={() => setTab("DATA")}>Stat changes & cosmetics</button>
         </div>
         <ImportPanel
           build={data.build}
@@ -939,6 +955,10 @@ function App() {
             ? "Build-isolated combat data from your selected Star Citizen installation."
             : "Build-isolated records from Star Citizen Wiki. Select an installation to rebuild statistics from local files."} Missing fields remain unknown.
         </p>
+      </main>
+      <main className="data-page" hidden={tab !== "DATA"}>
+        <div className="eyebrow">HISTORY / PERSONALIZATION / INSPECT</div>
+        <h1>Data & customization.</h1>
         <ChangeViewer revision={`${data.build}:${data.refreshed}`} active={tab === "DATA"} />
         <div className="data-cards">
 
@@ -956,6 +976,9 @@ function App() {
             >
               GOOGLY EYES · {googlyEyes ? "ON" : "OFF"}
             </button>
+            <p>Impact replay</p>
+            <button aria-pressed={impactEffects} onClick={() => setImpactEffects(value => !value)}>IMPACT NUMBERS & WAKES · {impactEffects ? "ON" : "OFF"}</button>
+            <p className="muted">Play a selected timeline shot to inspect its recorded shield, armor, hull and component stages in the viewport.</p>
             <p>Calculation Sparks</p>
             <button
               aria-pressed={calculationSparks}
@@ -968,25 +991,7 @@ function App() {
               CALCULATION SPARKS · {calculationSparks ? "ON" : "OFF"}
             </button>
           </article>
-          <article>
-            <span>TRUST & COVERAGE</span>
-            <p>
-              <b>VERIFIED</b> is reserved for evidence-backed runtime behavior.
-              This release makes no such claim for defense equations.
-            </p>
-            <p>
-              <b>DERIVED</b> — arithmetic from source fields.
-              <br />
-              <b>ESTIMATED</b> — explicit model assumptions.
-              <br />
-              <b>DATA INCOMPLETE</b> — no safe numeric answer.
-            </p>
-            <p>
-              Local imports provide source-derived geometry and component
-              placement. The viewer stays empty until a matching local model
-              is imported. Mesh bounds are not verified damage volumes.
-            </p>
-          </article>
+
         </div>
         <PreferenceDetails preference={"data.source"}>
           <summary>
@@ -997,7 +1002,7 @@ function App() {
               {
                 game_version: data.build.split("-")[0],
                 game_build: data.build,
-                source: "https://api.star-citizen.wiki/api",
+                source: weapon?.source ?? (data.weapons[0]?.source_kind === "LOCAL_DATACORE" ? "Local Data.p4k / DataCore" : "Cached dataset"),
                 last_updated: data.refreshed,
                 record: weapon,
               },
@@ -1094,19 +1099,19 @@ function App() {
             </a>
           </p>
           <p>
-            All state, raw caches and WebView profile are stored in data/ beside
-            the executable. No proprietary production meshes are bundled.
+            All state, raw caches and WebView profile are stored in the persistent
+            VECTOR cache outside the app folder. No proprietary production meshes are bundled.
           </p>
         </article>
       </main>
-      <main className="workspace" hidden={tab === "DATA" || tab === "ARMOR GATE"}>
-        <aside className="attacker">
+      <main className={`workspace${attackerCollapsed ? " attacker-collapsed" : ""}${targetCollapsed ? " target-collapsed" : ""}`} hidden={tab === "DATA" || tab === "IMPORT" || tab === "ARMOR GATE"}>
+        <aside className={`attacker${attackerCollapsed ? " is-collapsed" : ""}`}>
+          <button className="panel-collapse" aria-label={attackerCollapsed ? "Expand attacker panel" : "Collapse attacker panel"} aria-expanded={!attackerCollapsed} onClick={() => setAttackerCollapsed(value => !value)}>{attackerCollapsed ? "ATTACKER ›" : "‹"}</button>
           <div className="panel-title">
-            <h2>Attacker</h2>
+            <h2>ATTACKER</h2>
             <small>WEAPON CONFIGURATION</small>
           </div>
           <h2>Fire groups</h2>
-          <p className="muted">Independent weapons. Combined output.</p>
           <div className="weapon-source-filters">
             <label>
               Weapon source
@@ -1122,13 +1127,13 @@ function App() {
                 <option>Ordnance</option>
               </select>
             </label>
-            {weaponCategory === "Ship Weapons" && (
+            {["Ship Weapons", "Ordnance"].includes(weaponCategory) && (
               <label>
                 Size
                 <select
-                  aria-label="Ship weapon size"
-                  value={weaponSize}
-                  onChange={(e) => setWeaponSize(e.target.value)}
+                  aria-label={weaponCategory === "Ordnance" ? "Ordnance size" : "Ship weapon size"}
+                  value={weaponCategory === "Ordnance" ? ordnanceSize : weaponSize}
+                  onChange={(e) => weaponCategory === "Ordnance" ? setOrdnanceSize(e.target.value) : setWeaponSize(e.target.value)}
                 >
                   <option>All sizes</option>
                   {availableWeaponSizes.map((size) => (
@@ -1171,9 +1176,9 @@ function App() {
                       (w) =>
                         weaponCategory === "All weapons" ||
                         (classifyWeapon(w) === weaponCategory &&
-                          (weaponCategory !== "Ship Weapons" ||
-                            weaponSize === "All sizes" ||
-                            w.size === Number(weaponSize))),
+                          (!["Ship Weapons", "Ordnance"].includes(weaponCategory) ||
+                            (weaponCategory === "Ordnance" ? ordnanceSize : weaponSize) === "All sizes" ||
+                            w.size === Number(weaponCategory === "Ordnance" ? ordnanceSize : weaponSize))),
                     )
                     .map((w) => ({
                       id: w.uuid,
@@ -1510,6 +1515,8 @@ function App() {
                 geometry={geometry}
                 active={tab === "FIRE SOLUTION"}
                 googlyEyes={googlyEyes}
+                replay={replay}
+                onCloseReplay={() => setReplay(null)}
                 areaInner={
                   weapon?.emp?.min_emp_radius ??
                   ammo?.explosion_radius?.min ??
@@ -1522,24 +1529,24 @@ function App() {
                 engagementDistance={scenario.distance}
                 structuralParts={structures}
                 onStructureReady={setMappedStructures}
-                structuralState={viewerResult?.simulation?.structural_parts}
+                structuralState={replay?.structuralState ?? viewerResult?.simulation?.structural_parts}
                 componentHp={
-                  viewerResult?.simulation?.shots?.at(-1)?.component_after
+                  replay ? replay.shot.component_after : viewerResult?.simulation?.shots?.at(-1)?.component_after
                 }
-                componentMaxHp={viewerResult?.simulation?.component_initial}
+                componentMaxHp={replay ? replay.componentMaxHp : viewerResult?.simulation?.component_initial}
                 distortionCharge={
-                  inspectedDistortion?.charge ??
+                  replay?.shot.distortion_charge ?? inspectedDistortion?.charge ??
                   viewerResult?.simulation?.distortion_charge ??
                   0
                 }
                 distortionShutdown={
-                  inspectedDistortion?.shutdown ??
+                  replay?.shot.distortion_shutdown ?? inspectedDistortion?.shutdown ??
                   viewerResult?.simulation?.distortion_shutdown ??
                   false
                 }
                 component={scenario.component_id ?? ""}
                 solution={viewerSolution}
-                disabled={
+                disabled={replay ? replay.shot.target_state === "DESTROYED" || replay.shot.component_after <= scenario.simulation?.disable_at_hp :
                   viewerResult?.simulation?.shots?.at(-1)?.component_after <=
                     scenario.simulation?.disable_at_hp ||
                   viewerResult?.simulation?.destroyed != null
@@ -1577,11 +1584,7 @@ function App() {
                   Click the hull to set one shot angle · Esc to cancel
                 </div>
               )}
-              <div className="geometry-badge">
-                {geometry
-                  ? `${geometry.confidence.toUpperCase()} GEOMETRY · ${scale.status.replace("_", " ")}`
-                  : "GEOMETRY UNAVAILABLE"}
-              </div>
+              {!geometry && <div className="geometry-badge">Import a ship model in IMPORT to view geometry.</div>}
             </div>
             <div className="solution-strip">
               <div>
@@ -1815,17 +1818,23 @@ function App() {
               <SimulationPanel
                 result={fireView.result}
                 onInspectDistortion={setInspectedDistortion}
+                impactEffects={impactEffects}
+                onImpactEffectsChange={setImpactEffects}
+                onReplay={shot => playShot(shot, "FIRE SOLUTION")}
               />
             </div>
             <div hidden={tab !== "WEAPON LAB"}>
               <SimulationPanel
                 result={calculationViews["WEAPON LAB"]?.result ?? null}
+                impactEffects={impactEffects}
+                onImpactEffectsChange={setImpactEffects}
+                onReplay={shot => playShot(shot, "WEAPON LAB")}
               />
             </div>
             <div className="section-heading">
               <h3>Initial-state reference</h3>
               <span>
-                {result ? "CURRENT STATE · ESTIMATES" : "CALCULATE TO EVALUATE"}
+                {result ? "CURRENT STATE · ESTIMATES" : ""}
               </span>
             </div>
             <div className="stats">
@@ -1897,9 +1906,10 @@ function App() {
             )}
           </div>
         </section>
-        <aside className="target">
+        <aside className={`target${targetCollapsed ? " is-collapsed" : ""}`}>
+          <button className="panel-collapse" aria-label={targetCollapsed ? "Expand target panel" : "Collapse target panel"} aria-expanded={!targetCollapsed} onClick={() => setTargetCollapsed(value => !value)}>{targetCollapsed ? "‹ TARGET" : "›"}</button>
           <div className="panel-title">
-            <h2>Target</h2>
+            <h2>TARGET</h2>
             <small>DEFENSE & SOLUTION</small>
           </div>
           <SearchSelect
@@ -1939,7 +1949,7 @@ function App() {
             <button className="primary" disabled={catalogueImporting || queue.jobs.some(j => j.id === scenario.ship_id && ["pending", "running"].includes(j.state))}
               onClick={() => {
                 const p4k = localStorage.getItem("vector.installationPath");
-                if (!p4k) { setTab("DATA"); setNotice("Select your Data.p4k installation before importing this ship."); return; }
+                if (!p4k) { setTab("IMPORT"); setNotice("Select your Data.p4k installation in IMPORT before importing this ship."); return; }
                 queue.enqueue([{ id: scenario.ship_id, name: ship?.name ?? "Target ship", build: data.build, p4k }]);
               }}>{queue.jobs.some(j => j.id === scenario.ship_id && ["pending", "running"].includes(j.state)) ? "Import queued / running…" : "Import target ship"}</button>
           </div>}
@@ -1963,7 +1973,7 @@ function App() {
           />
           <div className="component-note">
             {selectedComponent
-              ? `${targetClass(selectedComponent).replace("_COMPONENT", "")} · HP ${fmt(selectedComponent.health)} · ${geometry?.confidence} location · ${selectedComponent.volume_source ?? "synthetic demonstrator"}`
+              ? `${targetClass(selectedComponent).replace("_COMPONENT", "")} · HP ${fmt(selectedComponent.health)}`
               : selectedStructure
                 ? `STRUCTURE · ${mappedStructures.includes(selectedStructure.id) ? "DERIVED REGION" : "STRUCTURAL PART GEOMETRY UNAVAILABLE"}`
                 : "Component position not verified"}
@@ -2221,7 +2231,7 @@ function App() {
           {importStatus.state === "running" && (
             <progress aria-label="Ship import progress" />
           )}
-          <button onClick={() => setTab("DATA")}>View import</button>
+          <button onClick={() => setTab("IMPORT")}>View import</button>
           {importStatus.state !== "running" && (
             <button
               aria-label="Dismiss import status"

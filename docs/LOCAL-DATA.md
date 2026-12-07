@@ -2,7 +2,7 @@
 
 A fresh install has no bundled catalogue. Use the first-run local scan before choosing a ship or weapon. Previously cached data is retained. The local extractor does not require seed data or an online catalogue.
 
-In DATA, detect or enter the installation's Data.p4k, click **Check installed build**, then **Read local data & activate**. VECTOR reads the current DataCore database, English localization and vehicle XML through the bundled importer. No catalogue download is required. Missing source fields remain unknown.
+In IMPORT, detect or enter the installation's Data.p4k, click **Check installed build**, then **Read local data & activate**. VECTOR reads the current DataCore database, English localization and vehicle XML through the bundled importer. No catalogue download is required. Missing source fields remain unknown.
 
 The generated catalogue uses the installation's actual patch, channel and changelist. Weapon damage, penetration, RPM, charge settings, explosions, beam DPS, component durability/resistance/distortion, shield capacity/absorption/resistance/regeneration, armor gates/modifiers, installed equipment and structural HP come from those local sources. Component power/coolant generation comes from the source resource-network state. Derived values such as DPS and distortion recovery duration are calculated from the extracted fields. Existing defense and damage-routing equations remain estimates.
 

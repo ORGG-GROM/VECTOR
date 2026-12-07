@@ -1,12 +1,16 @@
-# VECTOR 0.4.10 — portable Star Citizen combat analysis
+# VECTOR 5.0 — portable Star Citizen combat analysis
 
-0.4.10 places the active dataset controls at the top of DATA and numbers the first-startup steps: installation → statistics → ship models → calculation. After the first scan, DATA opens automatically with the next import step highlighted.
+5.0 separates **IMPORT** (dataset updates and searchable ship-import queue) from **DATA** (stat changes, cosmetics and inspection). Attacker and Target panels collapse independently to expand the central viewport. DISPLAY offers a darker configurable background, optional grid and grid color. Ordnance has its own size filter.
+
+Enable **Impact numbers & wakes** in DATA cosmetics or beside the projectile timeline, select one shot and press **Play selected shot**. The app scrolls to the viewport and replays that event's recorded shield, armor, penetration, hull, component and distortion values. Pause, step or select a stage to inspect it. Colors match the graph. The effect never reruns combat or changes HP; missing values stay unknown. Weapon Lab events use explicitly labelled schematic placement when no measured path exists. Cosmetic timers stop at the final stage; hidden views do not animate.
+
+The initial setup guide follows installation → local statistics → model imports → calculation. Dataset controls remain at the top of IMPORT.
 
 VECTOR ships no static ship, weapon or component catalogue. A fresh install starts with **Read local data & start**; select your Data.p4k to extract the real installed build. Existing user caches stay available.
 
 VECTOR stores preferences, imported models, statistics and change history in **%LOCALAPPDATA%\VECTOR**, independently of the executable folder. Existing app-local `data` is migrated on the first launch when no external profile exists; the original folder is retained. For this first upgrade, close the previous app and replace both executables in the existing folder so its `data` folder can be migrated. Subsequent updates can live in a new folder. Keep both executables together.
 
-The calculator can queue an import for its missing target model. In DATA, select multiple ships with Ctrl/Shift and queue them for sequential import. The queue continues across tabs; interrupted jobs can be resumed after restarting.
+The calculator can queue an import for its missing target model. In IMPORT, select multiple ships with Ctrl/Shift and queue them for sequential import. The queue continues across tabs; interrupted jobs can be resumed after restarting.
 
 **DATA → Stat changes** compares each local-data activation with the previous active snapshot. Filter by vehicle, weapon, component/equipment type or search. Component/equipment mass and source metadata are excluded; vehicle mass remains a vehicle stat. Every comparison also creates persistent plain-text and JSON files under `%LOCALAPPDATA%\VECTOR\changes`. No-change updates still produce a report. Switching from the older online source may expose newly available fields; these are labelled as source differences rather than verified balance changes.
 
@@ -18,7 +22,7 @@ Windows x64 · Rust/Tauri 2 · React/TypeScript · Three.js · SQLite
 
 Keep `VECTOR.exe` and `vector-importer.exe` together. Launch `VECTOR.exe`. Windows 10/11 and WebView2 are required. No installer is used. The external VECTOR cache automatically preserves imports, preferences, scenarios and history when the executable folder is replaced. Back up that cache to transfer the profile to another computer.
 
-Distribution ZIPs deliberately exclude the local `data` folder and all extracted CIG models. After extracting the ZIP, open **DATA**, detect or enter `Data.p4k`, check the installed build and read/activate local data. Then select a ship and import its geometry. The installation's changelist must match the active local catalogue. After import, the game installation and network are unnecessary for calculation.
+Distribution ZIPs deliberately exclude the local `data` folder and all extracted CIG models. After extracting the ZIP, open **IMPORT**, detect or enter `Data.p4k`, check the installed build and read/activate local data. Then select a ship and import its geometry. The installation's changelist must match the active local catalogue. After import, the game installation and network are unnecessary for calculation.
 
 **0.4.5 importer hotfix (importer 0.3.4):** Windows Copy as Path quotes and surrounding whitespace are accepted; an installation folder resolves to its `Data.p4k`. Startup errors now identify the exact archive or `build_manifest.id` path. A missing manifest must be restored through the game installation; build verification is required and is never bypassed. Replace only `vector-importer.exe` while VECTOR is closed to apply this hotfix to an existing 0.4.5 folder; keep your `data` folder.
 

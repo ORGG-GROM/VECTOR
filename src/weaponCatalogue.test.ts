@@ -167,3 +167,14 @@ it("removes AI-only ships before deduplication without replacing player variants
   ]);
   expect(rows.map(s => s.uuid)).toEqual(["player", "loadout", "pirate", "xian"]);
 });
+
+it("offers independent ordnance sizes without including ship rocket pods", () => {
+  const rows = [
+    { uuid: "gun", name: "Gun", type: "WeaponGun", size: 3 },
+    { uuid: "missile", name: "Missile", ordnance: {}, size: 2 },
+    { uuid: "torpedo", name: "Torpedo", ordnance: {}, size: 9 },
+    { uuid: "pod", name: "Rocket pod", vehicle_weapon: { type: "Rocket Pod" }, ordnance: {}, size: 3 },
+  ];
+  expect(shipWeaponSizes(rows, "Ordnance")).toEqual([2, 9]);
+  expect(shipWeaponSizes(rows)).toEqual([3]);
+});

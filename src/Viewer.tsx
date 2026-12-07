@@ -1,3 +1,5 @@
+import { ImpactReplay } from "./ImpactReplay";
+import type { ImpactRequest } from "./impactStages";
 import { usePreference } from "./preferences";
 import { createAreaOverlay, areaOrigin } from "./areaOverlay";
 import { createGooglyEyes, animateGooglyEyes, COSMETIC_LAYER } from "./googly";
@@ -133,6 +135,8 @@ export const Viewer = forwardRef<
     distortionCharge?: number;
     distortionShutdown?: boolean;
     componentMaxHp?: number | null;
+    replay?: ImpactRequest | null;
+    onCloseReplay?: () => void;
     onReady: () => void;
   }
 >(
@@ -152,6 +156,8 @@ export const Viewer = forwardRef<
       aimRay = null,
       onAim,
       onReady,
+      replay = null,
+      onCloseReplay,
       componentHp,
       componentMaxHp,
       distortionCharge = 0,
@@ -183,6 +189,9 @@ export const Viewer = forwardRef<
     structureReady.current = onStructureReady;
     const cosmetics = useRef(googlyEyes);
     cosmetics.current = googlyEyes;
+    const [background, setBackground] = usePreference("viewer.background", "#06080b");
+    const [showGrid, setShowGrid] = usePreference("viewer.grid", false);
+    const [gridColor, setGridColor] = usePreference("viewer.gridColor", "#35424a");
     const [showArea, setShowArea] = usePreference("viewer.area", false);
     const [menu, setMenu] = usePreference("viewer.menu", "");
     const hasArea = Number.isFinite(areaOuter) && areaOuter > 0;
@@ -293,7 +302,7 @@ export const Viewer = forwardRef<
         return;
       }
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-      renderer.setClearColor(0x101315);
+      renderer.setClearColor(background);
       renderer.localClippingEnabled = true;
       el.appendChild(renderer.domElement);
       const scene = new T.Scene(),
@@ -315,11 +324,17 @@ export const Viewer = forwardRef<
         shipRoot = new T.Group(),
         structure = new T.Group();
       scene.add(shipRoot, components, overlay, axes);
+      const grid = new T.GridHelper(200, 40, gridColor, gridColor);
+      grid.layers.set(COSMETIC_LAYER); grid.visible = showGrid;
+      const gridMaterial = grid.material as T.LineBasicMaterial;
+      gridMaterial.transparent = true; gridMaterial.opacity = 0.3; gridMaterial.depthWrite = false;
+      scene.add(grid);
       shipRoot.name = "ShipRoot";
       shipRoot.add(hull, structure);
       let draws = 0;
       const s: any = {
         scene,
+        grid,
         shipRoot,
         structure,
         camera,
@@ -473,6 +488,7 @@ export const Viewer = forwardRef<
         resize.disconnect();
         clearTimeout(poseTimer);
         controls.removeEventListener("change", savePose);
+        grid.geometry.dispose(); (grid.material as T.Material).dispose();
         controls.dispose();
         [shipRoot, components, overlay, axes].forEach(clear);
         s.collisionMesh?.geometry.dispose();
@@ -686,6 +702,17 @@ export const Viewer = forwardRef<
         pending.current.clear();
       };
     }, [geometry]);
+    useEffect(() => {
+      const s = state.current; if (!s) return;
+      s.renderer.setClearColor(background);
+      s.grid.visible = showGrid;
+      const colors = s.grid.geometry.getAttribute("color"), color = new T.Color(gridColor);
+      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, color.r, color.g, color.b);
+      colors.needsUpdate = true;
+      s.grid.position.y = (s.bounds?.min.y ?? 0) - 0.05;
+      s.grid.scale.setScalar(Math.max(1, s.radius * 2 / 200));
+      s.draw();
+    }, [background, showGrid, gridColor, loadedRevision]);
     useEffect(() => {
       const s = state.current;
       if (!s) return;
@@ -1039,6 +1066,12 @@ export const Viewer = forwardRef<
           <details name="viewer-controls" open={menu === "DISPLAY"}>
             <summary onClick={e => { e.preventDefault(); setMenu(v => v === "DISPLAY" ? "" : "DISPLAY"); }}>DISPLAY</summary>
             <div>
+              <div className="viewer-background-controls">
+                <label>Background<input aria-label="Viewer background color" type="color" value={background} onChange={e => setBackground(e.target.value)} /></label>
+                <label><input aria-label="Viewer grid" type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> Grid</label>
+                <label>Grid color<input aria-label="Viewer grid color" type="color" value={gridColor} onChange={e => setGridColor(e.target.value)} /></label>
+                <button onClick={() => { setBackground("#06080b"); setShowGrid(false); setGridColor("#35424a"); }}>Reset background</button>
+              </div>
               <label>
                 Regions
                 <select
@@ -1140,6 +1173,20 @@ export const Viewer = forwardRef<
             AREA RADIUS · {showArea ? "ON" : "OFF"}
           </button>
         </div>
+        {replay && active && <ImpactReplay key={replay.id} replay={replay} onClose={() => onCloseReplay?.()}
+          anchorFor={anchor => {
+            const s = state.current;
+            const world = replay.solution?.[anchor === "impact" ? "entry" : "end"];
+            if (!s || !world) return [50, 42];
+            const projected = new T.Vector3(...world).project(s.camera);
+            if (!Number.isFinite(projected.x) || projected.z > 1 || projected.z < -1) return [50, 42];
+            return [Math.max(14, Math.min(78, (projected.x + 1) * 50)), Math.max(20, Math.min(72, (1 - projected.y) * 50))];
+          }}
+          subscribeToView={update => {
+            const s = state.current; s?.controls.addEventListener("change", update);
+            const observer = new ResizeObserver(update); if (mount.current) observer.observe(mount.current);
+            return () => { s?.controls.removeEventListener("change", update); observer.disconnect(); };
+          }} />}
         <div className="viewer" ref={mount}>
           {showArea && hasArea && solution && (
             <div className="area-radius-legend" role="status">

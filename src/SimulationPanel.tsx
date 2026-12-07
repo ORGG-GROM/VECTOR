@@ -87,8 +87,14 @@ export function SimulationControls({
 export function SimulationPanel({
   result,
   onInspectDistortion,
+  onReplay,
+  impactEffects = false,
+  onImpactEffectsChange,
 }: {
   result: Calculation | null;
+  onReplay?: (shot: Record<string, any>) => void;
+  impactEffects?: boolean;
+  onImpactEffectsChange?: (enabled: boolean) => void;
   onInspectDistortion?: (
     state: { charge: number; shutdown: boolean } | null,
   ) => void;
@@ -142,9 +148,7 @@ export function SimulationPanel({
       );
   }, [s, hover, axis, cursor, hiddenSeries, onInspectDistortion]);
   if (!s)
-    return (
-      <p className="sim-empty">Calculate to run the projectile timeline.</p>
-    );
+    return null;
   const shots: any[] = s.shots ?? [];
   const visible = full ? shots : shots.filter((x) => x.transition);
   const start = Math.min(
@@ -507,6 +511,8 @@ export function SimulationPanel({
               </p>
             )}
           <div className="log-controls">
+            <label className="impact-replay-toggle"><input type="checkbox" aria-label="Impact replay effects" checked={impactEffects} onChange={e => onImpactEffectsChange?.(e.target.checked)} /> Impact replay</label>
+            <button className="play-shot" disabled={!impactEffects || !point || !onReplay} title={!impactEffects ? "Enable impact replay here or in Data cosmetics" : "Scroll to the viewer and replay this recorded shot"} onClick={() => point && onReplay?.(point)}>▶ Play selected shot</button>
             <button
               disabled={(hover ?? shots.length - 1) <= 0}
               onClick={() => {

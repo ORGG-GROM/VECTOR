@@ -6,7 +6,7 @@ When the external profile has no database, the first launch copies an existing `
 
 ## Import queue
 
-The calculator offers **Import target ship** when its model is absent for the active build. If no installation is selected, it opens DATA so the path can be set. DATA allows multiple ship selection (Ctrl/Shift) and a serial queue. Imports continue while switching tabs. Pause stops before the next ship; the current import finishes. Failed entries show the error and can be retried. Pending/interrupted entries survive restarts and wait for Resume. Duplicate pending/running jobs are merged. A catalogue build change requires old queued jobs to be removed and queued for the new build.
+The calculator offers **Import target ship** when its model is absent for the active build. If no installation is selected, it opens DATA so the path can be set. IMPORT allows searchable multiple ship selection (Ctrl/Shift) and a serial queue. Imports continue while switching tabs. Pause stops before the next ship; the current import finishes. Failed entries show the error and can be retried. Pending/interrupted entries survive restarts and wait for Resume. Duplicate pending/running jobs are merged. A catalogue build change requires old queued jobs to be removed and queued for the new build.
 
 ## Comparisons
 
@@ -17,3 +17,5 @@ Component/equipment mass fields, display names, identity/version metadata and ra
 The comparison is committed with statistics and component data in the same SQLite transaction. Complete JSON, summary and plain `.txt` reports are exported to `changes`. A failed export is retried when history opens. The report files remain after data rollback. Failed data activation never publishes a report. No-change updates are recorded too. History filters by category, equipment type, name/class/stat search; results are paged in bounded batches.
 
 The first new update creates history; earlier releases did not keep a complete chronological series. Reports contain sourced changes, not claims that the combat model's estimated equations changed.
+
+In 5.0, IMPORT holds the dataset and model queue. DATA holds history, cosmetics and inspection. Panel collapse, ordnance size filters, viewer background/grid/colors and impact-effect preferences are persistent. Replays are temporary visualizations of recorded events; replay state does not persist or affect simulations.
